@@ -111,7 +111,7 @@
     #dashFrame {
       display: none;
       width: 100%;
-      height: 440px;
+      height: 460px;
       border: 1px solid var(--border);
       border-radius: 8px;
       margin-top: 0.75rem;
@@ -122,7 +122,7 @@
 </head>
 <body>
   <h1>Gemma Skills for Google AI Edge Gallery</h1>
-  <p>Free, zero-API-key agent skills tuned for <strong>Gemma 2B</strong> (and compatible with Gemma 4B+) in Google AI Edge Gallery.</p>
+  <p>Free, zero-API-key agent skills built for fast, reliable on-device execution with <strong>Gemma 2B</strong> (and compatible with Gemma 4B+).</p>
 
   <div class="skill-grid" id="skillCards"></div>
 
@@ -130,19 +130,19 @@
   <div class="grid">
     <div class="card">
       <strong>Omni Web — Search &amp; Anonymous Browse</strong>
-      <span>DuckDuckGo, Yahoo, Wikipedia, Hacker News, and Wikinews with automatic privacy mode on anonymous/incognito keywords.</span>
+      <span>DuckDuckGo, Yahoo, Wikipedia, Hacker News, and Wikinews with automatic privacy mode on anonymous or incognito keywords.</span>
     </div>
     <div class="card">
-      <strong>Omni Web — Scrape, Links &amp; Live Data</strong>
+      <strong>Omni Web — Scrape &amp; Live Data</strong>
       <span>Full page reading, link extraction, Wayback archives, weather, crypto, currency rates, dictionary, DNS, GitHub, npm, StackOverflow, papers, and books.</span>
     </div>
     <div class="card">
-      <strong>Second Brain — 100% Offline PARA Memory</strong>
-      <span>Atomic notes auto-sorted into Projects, Areas, Resources, and Archives with bidirectional links and goal alignment.</span>
+      <strong>Second Brain — Synaptic PARA Memory</strong>
+      <span>Atomic notes auto-sorted into PARA with 1-hop spreading-activation recall, contradiction updates, and auto-extracted focus tasks.</span>
     </div>
     <div class="card">
-      <strong>Second Brain — Self-Evolution &amp; ReThinking</strong>
-      <span>Learns user corrections and preferences as evolving rules, runs structured ReAct/ReThinking cycles, auto-distills after 100 events, and exports PII-stripped capsules.</span>
+      <strong>Second Brain — Habits, Quiz &amp; Cockpit</strong>
+      <span>Daily habit streaks, SM-2 spaced-repetition flashcards, decision matrices, self-evolving user rules, daily briefings, and an interactive Knowledge Graph.</span>
     </div>
   </div>
 
@@ -151,7 +151,7 @@
     <div class="row">
       <select id="skillSelect">
         <option value="omni-web">omni-web (Online Web Toolkit)</option>
-        <option value="second-brain">second-brain (100% Offline Brain)</option>
+        <option value="second-brain">second-brain (100% Offline Cognitive Brain)</option>
       </select>
       <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
       <button id="runBtn" class="btn btn-primary" type="button">Run Skill</button>
@@ -161,10 +161,12 @@
       <button class="btn" type="button" data-skill="omni-web" data-payload='{"query":"weather in tokyo"}'>Omni: Weather</button>
       <button class="btn" type="button" data-skill="omni-web" data-payload='{"url":"https://example.com","mode":"text"}'>Omni: Scrape URL</button>
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"goal","content":"Build my offline Gemma AI workflow"}'>Brain: Add Goal</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"save","content":"Build offline Gemma AI workflow project with localStorage persistence by Friday #ai #gemma"}'>Brain: Save Note</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"correct","content":"Always give structured checklists"}'>Brain: Learn Rule</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"How to make 2B models feel smarter"}'>Brain: ReThink</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Show Dashboard</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"save","content":"Build offline Gemma AI workflow project by Friday #ai #gemma"}'>Brain: Save Note</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"habit","content":"habit: read 20 pages"}'>Brain: Track Habit</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"quiz","content":"quiz me"}'>Brain: SM-2 Quiz</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"Decide between localStorage vs IndexedDB for mobile"}'>Brain: Deep Think</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"briefing"}'>Brain: Daily Briefing</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Open Cockpit</button>
     </div>
     <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
     <iframe id="dashFrame" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -185,7 +187,7 @@
         title: 'Second Brain',
         badge: '100% Offline',
         badgeClass: 'pill pill-offline',
-        desc: 'Self-evolving PARA knowledge base, goal tracker, memory recall, user correction loop, ReThinking cycle, auto-distillation, PII-stripped capsules, and visual Evolution Dashboard.'
+        desc: 'Synaptic PARA memory, daily focus tasks, habit streaks, SM-2 spaced-repetition flashcards, contradiction updates, self-evolving user rules, decision matrices, briefings, and clickable Knowledge Graph.'
       }
     ];
 

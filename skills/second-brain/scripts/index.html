@@ -1,41 +1,75 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
 /*
- * Second Brain — 100% Offline Self-Evolving Autonomous Agent for Gemma 2B / 4B
- * Features: PARA Atomic Notes, Bidirectional Links, Goal Alignment, 3-Layer Self-Evolution,
- * User Correction Loop, ReThinking Cycle, Auto-Distillation (>100 events), PII-Stripped Capsules,
- * and Interactive Offline Evolution Dashboard. Zero network calls, zero API keys.
+ * Second Brain v2 — Ultimate Offline Cognitive Engine for Gemma 2B & 4B
+ * Zero API keys, 100% offline. Deterministic JS handles scoring, graph linking,
+ * synaptic spreading activation, tasks, habit streaks, SM-2 flashcards, decision matrices,
+ * contradiction detection, auto-distillation, and PII-safe backups so Gemma 2B runs fast.
  */
 (function () {
   const STORAGE_KEY = 'gemma_second_brain_v1';
-  const MAX_EVENTS_BEFORE_DISTILL = 100;
+  const IDB_NAME = 'gemma_second_brain_idb';
+  const MAX_EVENTS = 100;
   const STOPWORDS = new Set([
     'a','an','the','and','or','but','in','on','at','to','for','of','with','by','from','as','is','are','was','were',
     'be','been','being','have','has','had','do','does','did','will','would','could','should','may','might','can',
     'this','that','these','those','it','its','i','me','my','you','your','we','our','they','their','what','which',
-    'who','when','where','why','how','about','into','over','after','before','also','just','only','very','more'
+    'who','when','where','why','how','about','into','over','after','before','also','just','only','very','more',
+    'today','tomorrow','note','remember','save','please','need','want'
   ]);
 
   let memFallback = null;
 
   function defaultState() {
     return {
-      version: '1.0',
+      version: '2.0',
       notes: [],
+      tasks: [],
+      habits: [],
       goals: [],
       rules: [],
       capsules: [],
       events: [],
-      stats: { saves: 0, recalls: 0, rethinks: 0, evolutions: 0, distillations: 0 },
+      stats: { saves: 0, recalls: 0, rethinks: 0, evolutions: 0, quizzes: 0, distillations: 0 },
     };
+  }
+
+  function hydrateState(rawObj) {
+    const base = defaultState();
+    if (!rawObj || typeof rawObj !== 'object') return base;
+    return Object.assign(base, rawObj, {
+      notes: Array.isArray(rawObj.notes) ? rawObj.notes : [],
+      tasks: Array.isArray(rawObj.tasks) ? rawObj.tasks : [],
+      habits: Array.isArray(rawObj.habits) ? rawObj.habits : [],
+      goals: Array.isArray(rawObj.goals) ? rawObj.goals : [],
+      rules: Array.isArray(rawObj.rules) ? rawObj.rules : [],
+      capsules: Array.isArray(rawObj.capsules) ? rawObj.capsules : [],
+      events: Array.isArray(rawObj.events) ? rawObj.events : [],
+      stats: Object.assign(base.stats, rawObj.stats || {}),
+    });
+  }
+
+  function mirrorToIDB(state) {
+    try {
+      if (!window.indexedDB) return;
+      const req = window.indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('brain')) {
+          req.result.createObjectStore('brain');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const tx = req.result.transaction('brain', 'readwrite');
+          tx.objectStore('brain').put(state, 'primary');
+        } catch (e) {}
+      };
+    } catch (e) {}
   }
 
   function loadState() {
     try {
       const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.notes)) return parsed;
-      }
+      if (raw) return hydrateState(JSON.parse(raw));
     } catch (e) {}
     return memFallback || (memFallback = defaultState());
   }
@@ -43,10 +77,9 @@
   function saveState(state) {
     memFallback = state;
     try {
-      if (window.localStorage) {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      }
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {}
+    mirrorToIDB(state);
   }
 
   function clean(s) {
@@ -62,6 +95,16 @@
     return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
 
+  function todayISO() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function daysBetween(isoA, isoB) {
+    const a = new Date(isoA + 'T00:00:00Z').getTime();
+    const b = new Date(isoB + 'T00:00:00Z').getTime();
+    return Math.round((b - a) / 86400000);
+  }
+
   function tokenize(text) {
     return clean(text)
       .toLowerCase()
@@ -70,239 +113,420 @@
       .filter((w) => w.length > 2 && !STOPWORDS.has(w));
   }
 
+  function bigrams(tokens) {
+    const out = [];
+    for (let i = 0; i < tokens.length - 1; i++) out.push(tokens[i] + '_' + tokens[i + 1]);
+    return out;
+  }
+
   function extractTags(text) {
     const explicit = [...(text || '').matchAll(/#([a-zA-Z0-9_-]{2,30})/g)].map((m) => m[1].toLowerCase());
     const words = tokenize(text).filter((w) => !w.startsWith('#'));
     const freq = {};
     words.forEach((w) => { freq[w] = (freq[w] || 0) + 1; });
-    const top = Object.entries(freq)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 4)
-      .map((e) => e[0]);
+    const top = Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 4).map((e) => e[0]);
     return [...new Set([...explicit, ...top])].slice(0, 6);
   }
 
   function classifyPARA(text, explicitCat) {
-    if (explicitCat && /^(project|area|resource|archive)$/i.test(explicitCat)) {
-      return explicitCat.toLowerCase();
-    }
+    if (explicitCat && /^(project|area|resource|archive)$/i.test(explicitCat)) return explicitCat.toLowerCase();
     const t = (text || '').toLowerCase();
-    if (/\b(archived?|completed?|finished|done|closed)\b/.test(t)) return 'archive';
-    if (/\b(project|deadline|due|launch|build|milestone|ship|sprint|deliver|task|todo)\b/.test(t)) return 'project';
-    if (/\b(health|fitness|sleep|diet|finance|budget|habit|routine|career|family|mindset|productivity)\b/.test(t)) return 'area';
+    if (/\b(archived?|completed?|finished|closed)\b/.test(t)) return 'archive';
+    if (/\b(project|deadline|due|launch|build|milestone|ship|sprint|deliver|task|todo|by friday|by monday|tomorrow)\b/.test(t)) return 'project';
+    if (/\b(health|fitness|sleep|diet|finance|budget|habit|routine|career|family|mindset|productivity|workout)\b/.test(t)) return 'area';
     return 'resource';
   }
 
-  function scoreOverlap(tokensA, tokensB) {
+  function similarity(tokensA, tokensB) {
     if (!tokensA.length || !tokensB.length) return 0;
     const setB = new Set(tokensB);
     let hits = 0;
-    for (const t of new Set(tokensA)) {
-      if (setB.has(t)) hits++;
-    }
-    return hits / Math.sqrt(tokensA.length * tokensB.length);
+    for (const t of new Set(tokensA)) if (setB.has(t)) hits++;
+    const uni = hits / Math.sqrt(tokensA.length * tokensB.length);
+    const biA = bigrams(tokensA);
+    const biB = new Set(bigrams(tokensB));
+    let biHits = 0;
+    for (const b of biA) if (biB.has(b)) biHits++;
+    const bi = biA.length && biB.size ? biHits / Math.sqrt(biA.length * biB.size) : 0;
+    return uni * 0.75 + bi * 0.25;
   }
 
   function logEvent(state, type, summary) {
-    state.events.push({ id: uid('ev'), type, summary: cut(summary, 120), at: new Date().toISOString() });
-    if (state.events.length > MAX_EVENTS_BEFORE_DISTILL) {
-      distillInternal(state, true);
-    }
+    state.events.push({ id: uid('ev'), type, summary: cut(summary, 110), at: new Date().toISOString() });
+    if (state.events.length > MAX_EVENTS) distillInternal(state, true);
   }
 
   function distillInternal(state, auto) {
-    const removedCount = Math.max(0, state.events.length - 50);
+    const removedCount = Math.max(0, state.events.length - 45);
     if (removedCount > 0) {
-      const oldEvents = state.events.splice(0, removedCount);
+      const old = state.events.splice(0, removedCount);
       const counts = {};
-      oldEvents.forEach((e) => { counts[e.type] = (counts[e.type] || 0) + 1; });
-      const summary = Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', ');
+      old.forEach((e) => { counts[e.type] = (counts[e.type] || 0) + 1; });
       state.capsules.push({
         id: uid('cap'),
-        title: (auto ? 'Auto-distilled' : 'Manual') + ' memory cycle (' + oldEvents.length + ' events)',
-        summary: 'Consolidated ' + summary + ' from ' + (oldEvents[0] ? oldEvents[0].at.slice(0, 10) : 'recent') + '.',
+        title: (auto ? 'Auto-distilled' : 'Manual') + ' cycle (' + old.length + ' events)',
+        summary: Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', '),
         createdAt: new Date().toISOString(),
       });
     }
-
-    // Compress low-importance archived notes if notes > 120 to stay mobile OOM-safe
-    if (state.notes.length > 120) {
-      const toKeep = [];
-      const toArchive = [];
+    if (state.notes.length > 150) {
+      const keep = [];
+      const archived = [];
       state.notes.forEach((n, idx) => {
-        if (idx < state.notes.length - 80 && n.category === 'archive' && (n.links || []).length === 0) {
-          toArchive.push(n);
-        } else {
-          toKeep.push(n);
-        }
+        if (idx < state.notes.length - 100 && n.category === 'archive' && !(n.links || []).length) archived.push(n);
+        else keep.push(n);
       });
-      if (toArchive.length) {
-        state.notes = toKeep;
+      if (archived.length) {
+        state.notes = keep;
         state.capsules.push({
           id: uid('cap'),
-          title: 'Archived note digest (' + toArchive.length + ' notes)',
-          summary: toArchive.slice(0, 8).map((n) => n.title).join('; '),
+          title: 'Archived digest (' + archived.length + ' notes)',
+          summary: archived.slice(0, 8).map((n) => n.title).join('; '),
           createdAt: new Date().toISOString(),
         });
       }
     }
-
     state.stats.distillations = (state.stats.distillations || 0) + 1;
     return removedCount;
   }
 
-  function formatActiveRules(state) {
-    const top = [...state.rules].sort((a, b) => b.score - a.score).slice(0, 5);
+  function activeRulesBlock(state) {
+    const top = [...state.rules].sort((a, b) => b.score - a.score).slice(0, 4);
     if (!top.length) return '';
-    return '\nActive User Rules (apply these):\n' + top.map((r, i) => (i + 1) + '. ' + r.rule).join('\n');
+    return '\nLearned User Rules:\n' + top.map((r, i) => (i + 1) + '. ' + r.rule).join('\n');
   }
 
+  // ---------- 1. Save Atomic Note + Auto-Link + Contradiction Check + Auto-Task + Flashcard ----------
   function saveNote(state, content, opts) {
     opts = opts || {};
     const text = clean(content);
-    if (!text) return 'Ask the user what thought, fact, or note they want to save.';
+    if (!text) return 'Ask the user what note, fact, or idea they want to save.';
 
     const category = classifyPARA(text, opts.category);
     const tags = extractTags(text);
     const tokens = tokenize(text);
     const title = cut(text.split(/[.!?\n]/)[0] || text, 65);
+    const id = uid('note');
 
-    // Link related notes bidirectionally
     const relatedIds = [];
+    const superseded = [];
+    const hasUpdateCue = /\b(actually|instead|switched to|moved to|no longer|updated|replaced|stopped)\b/i.test(text);
+
     state.notes.forEach((existing) => {
-      const sim = scoreOverlap(tokens, tokenize(existing.content + ' ' + (existing.tags || []).join(' ')));
-      if (sim >= 0.2) {
+      const sim = similarity(tokens, tokenize(existing.content + ' ' + (existing.tags || []).join(' ')));
+      if (sim >= 0.18) {
         relatedIds.push(existing.id);
         if (!Array.isArray(existing.links)) existing.links = [];
-        if (!existing.links.includes('pending')) existing.links.push(existing.id);
+        existing.links = [...new Set([...existing.links, id])].slice(0, 8);
+        if (hasUpdateCue && sim >= 0.35 && existing.category !== 'archive') {
+          existing.category = 'archive';
+          existing.supersededBy = id;
+          superseded.push(existing.title);
+        }
       }
     });
 
-    // Align against active goals
-    const alignedGoalIds = [];
-    const alignedGoalNames = [];
-    state.goals
-      .filter((g) => g.status === 'active')
-      .forEach((g) => {
-        const gSim = scoreOverlap(tokens, tokenize(g.title + ' ' + (g.keywords || []).join(' ')));
-        if (gSim >= 0.15) {
-          alignedGoalIds.push(g.id);
-          alignedGoalNames.push(g.title);
-        }
-      });
+    const alignedGoals = [];
+    state.goals.filter((g) => g.status === 'active').forEach((g) => {
+      if (similarity(tokens, tokenize(g.title + ' ' + (g.keywords || []).join(' '))) >= 0.14) {
+        alignedGoals.push(g);
+      }
+    });
 
-    const id = uid('note');
+    const isFlashcard = category === 'resource' || /\b(flashcard|quiz|definition|means|stands for)\b|Q:|->/i.test(text);
     const note = {
       id,
       title,
       content: text,
       category,
       tags,
-      links: relatedIds.slice(0, 6),
-      goalIds: alignedGoalIds,
-      importance: opts.importance || (alignedGoalIds.length ? 2 : 1),
+      links: relatedIds.slice(0, 8),
+      goalIds: alignedGoals.map((g) => g.id),
+      importance: opts.importance || (alignedGoals.length ? 2 : 1),
+      sm2: isFlashcard ? { interval: 0, ease: 2.5, reps: 0, dueAt: todayISO() } : null,
       createdAt: new Date().toISOString(),
     };
 
-    // Update reverse links with actual id
-    state.notes.forEach((existing) => {
-      if (relatedIds.includes(existing.id)) {
-        existing.links = [...new Set([...(existing.links || []).filter((x) => x !== existing.id), id])].slice(0, 8);
-      }
-    });
-
     state.notes.push(note);
     state.stats.saves = (state.stats.saves || 0) + 1;
+
+    // Auto-extract actionable task if deadline or todo cue appears
+    let autoTask = null;
+    if (/\b(todo|task|deadline|due|by friday|by monday|tomorrow|must|need to|remember to)\b/i.test(text)) {
+      const urgency = /\b(urgent|asap|today|tomorrow|deadline)\b/i.test(text) ? 3 : 2;
+      autoTask = {
+        id: uid('task'),
+        title: cut(text.replace(/^(?:todo:|task:|remember to)\s*/i, ''), 85),
+        status: 'open',
+        priority: urgency,
+        goalId: alignedGoals[0] ? alignedGoals[0].id : null,
+        noteId: id,
+        createdAt: new Date().toISOString(),
+      };
+      state.tasks.push(autoTask);
+    }
+
     logEvent(state, 'save', '[' + category.toUpperCase() + '] ' + title);
     saveState(state);
 
     return (
-      'Saved atomic note to Second Brain:\n' +
-      '- ID: ' + id + '\n' +
-      '- PARA Category: ' + category.toUpperCase() + '\n' +
-      '- Tags: ' + (tags.map((t) => '#' + t).join(' ') || 'none') + '\n' +
-      '- Linked notes: ' + relatedIds.length + '\n' +
-      (alignedGoalNames.length ? '- Aligned goals: ' + alignedGoalNames.join(', ') + '\n' : '') +
-      formatActiveRules(state) +
-      '\nConfirm to the user that this note is saved and organized in their Second Brain.'
+      'Saved to Second Brain (' + category.toUpperCase() + '):\n' +
+      '- Note: ' + title + ' (' + id + ')\n' +
+      '- Tags: ' + (tags.map((t) => '#' + t).join(' ') || 'none') + ' | Linked notes: ' + relatedIds.length + '\n' +
+      (alignedGoals.length ? '- Aligned goals: ' + alignedGoals.map((g) => g.title).join(', ') + '\n' : '') +
+      (autoTask ? '- Auto-created task: "' + autoTask.title + '"\n' : '') +
+      (superseded.length ? '- Updated & archived older note(s): ' + superseded.join('; ') + '\n' : '') +
+      activeRulesBlock(state) +
+      '\nConfirm briefly to the user what was stored and connected.'
     );
   }
 
+  // ---------- 2. Synaptic Spreading-Activation Memory Recall ----------
   function recallNotes(state, query) {
     const q = clean(query);
     const qTokens = tokenize(q);
     state.stats.recalls = (state.stats.recalls || 0) + 1;
 
-    const scored = state.notes
-      .map((n) => {
-        const nTokens = tokenize(n.title + ' ' + n.content + ' ' + (n.tags || []).join(' '));
-        let score = scoreOverlap(qTokens, nTokens);
-        if (n.content.toLowerCase().includes(q.toLowerCase())) score += 0.5;
-        if (n.category === q.toLowerCase()) score += 0.4;
-        return { note: n, score };
-      })
-      .filter((x) => (qTokens.length ? x.score > 0.05 : true))
+    const noteMap = new Map(state.notes.map((n) => [n.id, n]));
+    const baseScores = new Map();
+
+    state.notes.forEach((n) => {
+      const nTokens = tokenize(n.title + ' ' + n.content + ' ' + (n.tags || []).join(' '));
+      let s = similarity(qTokens, nTokens);
+      if (q && n.content.toLowerCase().includes(q.toLowerCase())) s += 0.45;
+      if (n.category === q.toLowerCase()) s += 0.4;
+      s += (n.importance || 1) * 0.04;
+      baseScores.set(n.id, s);
+    });
+
+    // 1-hop synaptic spreading activation across linked notes
+    const finalScores = new Map(baseScores);
+    state.notes.forEach((n) => {
+      const s = baseScores.get(n.id) || 0;
+      if (s > 0.15 && Array.isArray(n.links)) {
+        n.links.forEach((neighborId) => {
+          if (noteMap.has(neighborId)) {
+            finalScores.set(neighborId, (finalScores.get(neighborId) || 0) + s * 0.35);
+          }
+        });
+      }
+    });
+
+    const ranked = state.notes
+      .map((n) => ({ note: n, score: finalScores.get(n.id) || 0 }))
+      .filter((x) => (qTokens.length ? x.score > 0.06 : true))
       .sort((a, b) => b.score - a.score || (b.note.createdAt > a.note.createdAt ? 1 : -1))
       .slice(0, 6);
 
-    const matchingCapsules = state.capsules
-      .filter((c) => !qTokens.length || scoreOverlap(qTokens, tokenize(c.title + ' ' + c.summary)) > 0.1)
-      .slice(-3);
+    const openTasks = state.tasks.filter(
+      (t) => t.status === 'open' && (!qTokens.length || similarity(qTokens, tokenize(t.title)) > 0.12)
+    ).slice(0, 3);
 
-    logEvent(state, 'recall', q || 'recent notes');
+    logEvent(state, 'recall', q || 'recent');
     saveState(state);
 
-    if (!scored.length && !matchingCapsules.length) {
-      return (
-        'No saved notes matched "' + q + '" yet (total notes: ' + state.notes.length + ').' +
-        formatActiveRules(state) +
-        '\nLet the user know their Second Brain has no matching notes yet and offer to save this topic.'
-      );
+    if (!ranked.length && !openTasks.length) {
+      return 'No saved notes matched "' + q + '" (stored notes: ' + state.notes.length + ').' +
+        activeRulesBlock(state) + '\nLet the user know and offer to save this topic.';
     }
 
-    const lines = scored.map((x, i) => {
+    const lines = ranked.map((x, i) => {
       const n = x.note;
-      return (
-        (i + 1) + '. [' + n.category.toUpperCase() + '] ' + n.title + '\n' +
-        '   Content: ' + cut(n.content, 260) + '\n' +
-        '   Tags: ' + (n.tags || []).map((t) => '#' + t).join(' ') +
-        ' | Links: ' + (n.links || []).length +
-        ' | Saved: ' + n.createdAt.slice(0, 10)
-      );
+      return (i + 1) + '. [' + n.category.toUpperCase() + '] ' + n.title + '\n   ' + cut(n.content, 240) +
+        '\n   Tags: ' + (n.tags || []).map((t) => '#' + t).join(' ') + ' | Links: ' + (n.links || []).length;
     });
 
-    const capText = matchingCapsules.length
-      ? '\n\nDistilled Memory Capsules:\n' + matchingCapsules.map((c) => '- ' + c.title + ': ' + c.summary).join('\n')
+    const taskText = openTasks.length
+      ? '\n\nRelated Open Tasks:\n' + openTasks.map((t) => '- [P' + t.priority + '] ' + t.title).join('\n')
       : '';
 
-    return (
-      'Recalled from Second Brain (' + scored.length + ' matching notes out of ' + state.notes.length + '):\n\n' +
-      lines.join('\n\n') +
-      capText +
-      formatActiveRules(state) +
-      '\nSynthesize a helpful, clear answer using these recalled memories.'
-    );
+    return 'Recalled from Second Brain (' + ranked.length + '/' + state.notes.length + ' notes):\n\n' +
+      lines.join('\n\n') + taskText + activeRulesBlock(state) +
+      '\nSynthesize a clear, direct answer from these memories.';
   }
 
+  // ---------- 3. Focus Queue & Tasks ----------
+  function handleTasks(state, content) {
+    const text = clean(content);
+    const isComplete = /\b(done|complete|completed|finish|finished|check off)\b/i.test(text);
+    const isList = !text ||
+      /^(?:list|show|view|what|get|my)\b.*?\b(?:tasks?|todos?|focus|do\s+today)\b|\b(?:what should i focus|focus queue|focus today|what should i do)\b/i.test(text);
+
+    if (!isList && isComplete) {
+      const qTok = tokenize(text.replace(/\b(done|complete|completed|finish|finished|check off|task|todo)\b/gi, ' '));
+      let best = null;
+      let bestS = 0;
+      state.tasks.filter((t) => t.status === 'open').forEach((t) => {
+        const s = similarity(qTok, tokenize(t.title));
+        if (s > bestS) { bestS = s; best = t; }
+      });
+      if (best) {
+        best.status = 'done';
+        best.completedAt = new Date().toISOString();
+        logEvent(state, 'task_done', best.title);
+        saveState(state);
+        return 'Completed task: "' + best.title + '". Congratulate the user and suggest the next top open task.';
+      }
+    }
+
+    if (!isList) {
+      const cleanTitle = clean(text.replace(/^(?:add|new|create)\s+(?:task|todo)\s*:?\s*/i, ''));
+      if (cleanTitle.length > 1) {
+        const priority = /\b(urgent|asap|today|critical|high)\b/i.test(cleanTitle) ? 3 : 2;
+        const tTok = tokenize(cleanTitle);
+        const goal = state.goals.find((g) => g.status === 'active' && similarity(tTok, tokenize(g.title)) >= 0.15);
+        const task = {
+          id: uid('task'),
+          title: cut(cleanTitle, 90),
+          status: 'open',
+          priority,
+          goalId: goal ? goal.id : null,
+          createdAt: new Date().toISOString(),
+        };
+        state.tasks.push(task);
+        logEvent(state, 'task_add', task.title);
+        saveState(state);
+        return 'Added Task [Priority ' + priority + ']: "' + task.title + '"' +
+          (goal ? ' (aligned to goal: ' + goal.title + ')' : '') + activeRulesBlock(state);
+      }
+    }
+
+    const open = state.tasks
+      .filter((t) => t.status === 'open')
+      .sort((a, b) => (b.priority + (b.goalId ? 1 : 0)) - (a.priority + (a.goalId ? 1 : 0)));
+
+    if (!open.length) {
+      return 'Your Focus Queue is clear—no open tasks. Ask the user if they want to add a task or review goals.';
+    }
+
+    const lines = open.slice(0, 8).map((t, i) => (i + 1) + '. [P' + t.priority + (t.goalId ? ' · Goal' : '') + '] ' + t.title);
+    return 'Daily Focus Queue (' + open.length + ' open tasks):\n' + lines.join('\n') +
+      activeRulesBlock(state) + '\nRecommend the top 1–3 items to tackle next.';
+  }
+
+  // ---------- 4. Habit & Streak Tracker ----------
+  function handleHabits(state, content) {
+    const text = clean(content);
+    const today = todayISO();
+    const isList = !text || /^(habits?|streaks?|list habits|show habits|habit status)$/i.test(text);
+    const isAdd = /^(?:add|new|track|start)\s+habit\b|^habit\s*:/i.test(text);
+
+    if (isAdd) {
+      const name = clean(text.replace(/^(?:add|new|track|start)\s+habit\s*:?\s*|^habit\s*:\s*/i, ''));
+      if (name.length > 1) {
+        const habit = { id: uid('hab'), name: cut(name, 70), checkins: [], bestStreak: 0, createdAt: new Date().toISOString() };
+        state.habits.push(habit);
+        logEvent(state, 'habit_add', habit.name);
+        saveState(state);
+        return 'Started tracking daily habit: "' + habit.name + '". Tell the user to check in anytime with "did ' + habit.name + ' today".';
+      }
+    }
+
+    if (!isList) {
+      const qTok = tokenize(text.replace(/\b(did|done|completed|check in|checkin|habit|today)\b/gi, ' '));
+      let best = null;
+      let bestS = 0;
+      state.habits.forEach((h) => {
+        const s = similarity(qTok, tokenize(h.name));
+        if (s > bestS) { bestS = s; best = h; }
+      });
+      if (best) {
+        if (!best.checkins.includes(today)) best.checkins.push(today);
+        best.checkins.sort();
+        // Compute current streak
+        let streak = 0;
+        let cursor = today;
+        for (let i = best.checkins.length - 1; i >= 0; i--) {
+          if (best.checkins[i] === cursor) {
+            streak++;
+            const d = new Date(cursor + 'T00:00:00Z');
+            d.setUTCDate(d.getUTCDate() - 1);
+            cursor = d.toISOString().slice(0, 10);
+          } else if (best.checkins[i] < cursor) break;
+        }
+        best.bestStreak = Math.max(best.bestStreak || 0, streak);
+        logEvent(state, 'habit_checkin', best.name + ' (' + streak + 'd)');
+        saveState(state);
+        return 'Checked in "' + best.name + '" for ' + today + '! Current streak: ' + streak + ' day(s) (Best: ' + best.bestStreak + ').';
+      }
+    }
+
+    if (!state.habits.length) {
+      return 'No habits tracked yet. Ask the user if they want to add one (e.g., "habit: read 20 pages").';
+    }
+
+    const lines = state.habits.map((h, i) => {
+      const checkedToday = h.checkins.includes(today) ? 'Done today' : 'Pending today';
+      return (i + 1) + '. ' + h.name + ' — ' + checkedToday + ' (Total check-ins: ' + h.checkins.length + ', Best streak: ' + (h.bestStreak || 0) + 'd)';
+    });
+    return 'Habit Tracker:\n' + lines.join('\n') + activeRulesBlock(state);
+  }
+
+  // ---------- 5. SM-2 Spaced Repetition Quiz ----------
+  function handleQuiz(state, content) {
+    const text = clean(content);
+    const today = todayISO();
+    const cards = state.notes.filter((n) => n.sm2);
+    if (!cards.length) {
+      return 'No study/resource notes available for flashcards yet. Ask the user to save some knowledge notes first.';
+    }
+
+    const isGrade = /\b(got it|easy|remembered|correct|forgot|hard|again|missed)\b/i.test(text);
+    if (isGrade) {
+      const target = cards.find((c) => c.sm2.lastAsked) || cards.find((c) => c.sm2.dueAt <= today) || cards[0];
+      const passed = /\b(got it|easy|remembered|correct)\b/i.test(text);
+      const q = /\beasy\b/i.test(text) ? 5 : passed ? 4 : 1;
+      const sm = target.sm2;
+      sm.lastAsked = false;
+      if (q < 3) {
+        sm.reps = 0;
+        sm.interval = 1;
+      } else {
+        sm.reps += 1;
+        if (sm.reps === 1) sm.interval = 1;
+        else if (sm.reps === 2) sm.interval = 3;
+        else sm.interval = Math.round(sm.interval * sm.ease);
+      }
+      sm.ease = Math.max(1.3, sm.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
+      const next = new Date();
+      next.setUTCDate(next.getUTCDate() + sm.interval);
+      sm.dueAt = next.toISOString().slice(0, 10);
+      state.stats.quizzes = (state.stats.quizzes || 0) + 1;
+      saveState(state);
+      return 'Recorded review for "' + target.title + '". Next review scheduled in ' + sm.interval + ' day(s) (' + sm.dueAt + ').';
+    }
+
+    const due = cards.filter((c) => c.sm2.dueAt <= today).slice(0, 3);
+    const pickList = due.length ? due : cards.slice(0, 2);
+    cards.forEach((c) => { if (c.sm2) c.sm2.lastAsked = false; });
+    pickList[0].sm2.lastAsked = true;
+    saveState(state);
+
+    const prompts = pickList.map((c, i) => (i + 1) + '. Topic: ' + c.title + '\n   Fact: ' + cut(c.content, 200));
+    return 'Spaced Repetition Recall (' + pickList.length + ' card(s) ready):\n\n' + prompts.join('\n\n') +
+      '\n\nQuiz the user on card #1 without immediately revealing the full answer, and tell them to reply "got it" or "forgot" to schedule the next review.';
+  }
+
+  // ---------- 6. Goals ----------
   function handleGoals(state, content) {
     const text = clean(content);
     const isComplete = /\b(complete|completed|done|finish|finished|achieve|achieved)\b/i.test(text);
     const isList = !text || /^(list|show|view|my goals|goals|progress|status)$/i.test(text);
 
     if (!isList && isComplete) {
-      const targetTokens = tokenize(text.replace(/\b(complete|completed|done|finish|finished|goal)\b/gi, ' '));
+      const targetTok = tokenize(text.replace(/\b(complete|completed|done|finish|finished|goal)\b/gi, ' '));
       let best = null;
-      let bestScore = 0;
+      let bestS = 0;
       state.goals.forEach((g) => {
-        const s = scoreOverlap(targetTokens, tokenize(g.title));
-        if (s > bestScore) { bestScore = s; best = g; }
+        const s = similarity(targetTok, tokenize(g.title));
+        if (s > bestS) { bestS = s; best = g; }
       });
       if (best) {
         best.status = 'done';
         best.progress = 100;
         logEvent(state, 'goal_done', best.title);
         saveState(state);
-        return 'Marked goal "' + best.title + '" as completed! Celebrate the milestone with the user.';
+        return 'Marked goal "' + best.title + '" as completed!';
       }
     }
 
@@ -320,35 +544,28 @@
         state.goals.push(goal);
         logEvent(state, 'goal_add', goal.title);
         saveState(state);
-        return (
-          'Added new Goal to Second Brain:\n- ' + goal.title +
-          '\nFuture notes will automatically link and align to this goal.' +
-          formatActiveRules(state)
-        );
+        return 'Added Goal: "' + goal.title + '". Future notes and tasks will automatically align to it.' + activeRulesBlock(state);
       }
     }
 
-    if (!state.goals.length) {
-      return 'No goals are set yet. Ask the user what personal or project goals they want to track.';
-    }
-
+    if (!state.goals.length) return 'No goals set yet. Ask the user what goals they want to track.';
     const lines = state.goals.map((g, i) => {
-      const alignedCount = state.notes.filter((n) => (n.goalIds || []).includes(g.id)).length;
-      return (i + 1) + '. [' + g.status.toUpperCase() + '] ' + g.title + ' (aligned notes: ' + alignedCount + ')';
+      const notesCount = state.notes.filter((n) => (n.goalIds || []).includes(g.id)).length;
+      const tasksOpen = state.tasks.filter((t) => t.goalId === g.id && t.status === 'open').length;
+      return (i + 1) + '. [' + g.status.toUpperCase() + '] ' + g.title + ' (notes: ' + notesCount + ', open tasks: ' + tasksOpen + ')';
     });
-
-    return 'Active & Completed Goals:\n' + lines.join('\n') + formatActiveRules(state) + '\nSummarize goal alignment and suggest next steps.';
+    return 'Goals & Alignment:\n' + lines.join('\n') + activeRulesBlock(state);
   }
 
+  // ---------- 7. Self-Evolving Rules (User Correction Loop) ----------
   function handleCorrection(state, content) {
     const ruleText = clean(
-      content
-        .replace(/^(?:correction:|actually,?|no,?|wrong,?|from now on,?|remember(?: that)?|learn(?: that)?|evolve:?)\s*/i, '')
+      content.replace(/^(?:correction:|actually,?|no,?|wrong,?|from now on,?|remember(?: that)?|learn(?: that)?|evolve:?)\s*/i, '')
     );
-    if (!ruleText) return 'Ask the user what preference or correction they want the Second Brain to learn.';
+    if (!ruleText) return 'Ask the user what preference or rule they want the Second Brain to learn.';
 
     const tokens = tokenize(ruleText);
-    const existing = state.rules.find((r) => scoreOverlap(tokens, tokenize(r.rule)) >= 0.55);
+    const existing = state.rules.find((r) => similarity(tokens, tokenize(r.rule)) >= 0.45);
     if (existing) {
       existing.rule = cut(ruleText, 140);
       existing.score = Math.min(10, existing.score + 2);
@@ -357,73 +574,90 @@
       state.rules.push({
         id: uid('rule'),
         rule: cut(ruleText, 140),
-        source: 'user_correction',
+        source: 'user_feedback',
         score: 5,
         hits: 1,
         createdAt: new Date().toISOString(),
       });
     }
-
     state.stats.evolutions = (state.stats.evolutions || 0) + 1;
     logEvent(state, 'evolve', ruleText);
     saveState(state);
 
-    return (
-      'Self-Evolution Layer Updated — Learned New Rule:\n' +
-      '- "' + cut(ruleText, 140) + '"\n' +
-      '- Total learned rules: ' + state.rules.length + '\n' +
-      formatActiveRules(state) +
-      '\nAcknowledge the correction and immediately follow this new rule going forward.'
-    );
+    return 'Learned & Evolved Rule: "' + cut(ruleText, 140) + '"' + activeRulesBlock(state) +
+      '\nAcknowledge this update and follow the rule immediately.';
   }
 
+  // ---------- 8. Deep Think & Decision Matrix (Lowers 2B Cognitive Load!) ----------
   function handleRethink(state, content) {
     const topic = clean(
-      content.replace(/^(?:rethink this|rethink|rethinking cycle|overthink|analyze|plan|reflect on)\s*:?\s*/i, '')
-    ) || 'current priorities and projects';
+      content.replace(/^(?:rethink this|rethink|rethinking cycle|deep think|work hard|overthink|decide|analyze|plan|solve|reflect on)\s*:?\s*/i, '')
+    ) || 'current priorities';
 
     const tokens = tokenize(topic);
     const relatedNotes = state.notes
-      .map((n) => ({ n, s: scoreOverlap(tokens, tokenize(n.title + ' ' + n.content)) }))
-      .filter((x) => x.s > 0.05)
+      .map((n) => ({ n, s: similarity(tokens, tokenize(n.title + ' ' + n.content)) }))
+      .filter((x) => x.s > 0.06)
       .sort((a, b) => b.s - a.s)
       .slice(0, 4)
       .map((x) => x.n);
 
     const activeGoals = state.goals.filter((g) => g.status === 'active').slice(0, 4);
+    const openTasks = state.tasks.filter((t) => t.status === 'open').slice(0, 3);
 
-    // Save a #rethinking atomic reflection note
-    const reflectionNote = {
+    const reflection = {
       id: uid('note'),
-      title: 'ReThinking: ' + cut(topic, 50),
-      content: 'ReThinking Cycle on: ' + topic + ' #rethinking',
+      title: 'Deep Think: ' + cut(topic, 52),
+      content: 'Deep Think / Decision analysis on: ' + topic + ' #rethinking #decision',
       category: 'resource',
-      tags: [...new Set(['rethinking', ...extractTags(topic)])].slice(0, 6),
+      tags: [...new Set(['rethinking', 'decision', ...extractTags(topic)])].slice(0, 6),
       links: relatedNotes.map((n) => n.id),
       goalIds: activeGoals.map((g) => g.id),
       importance: 2,
+      sm2: null,
       createdAt: new Date().toISOString(),
     };
-    state.notes.push(reflectionNote);
+    state.notes.push(reflection);
     state.stats.rethinks = (state.stats.rethinks || 0) + 1;
     logEvent(state, 'rethink', topic);
     saveState(state);
 
     return (
-      'ReThinking & ReAct Planning Scaffold for "' + topic + '":\n' +
-      '- Stored reflection ID: ' + reflectionNote.id + ' (#rethinking)\n' +
-      '- Related memories (' + relatedNotes.length + '): ' +
-        (relatedNotes.length ? relatedNotes.map((n) => n.title + ' (' + cut(n.content, 110) + ')').join(' | ') : 'None yet') + '\n' +
-      '- Active goals (' + activeGoals.length + '): ' +
-        (activeGoals.length ? activeGoals.map((g) => g.title).join(' | ') : 'None set yet') + '\n' +
-      formatActiveRules(state) +
-      '\n\nWalk through a structured ReAct reasoning response:\n' +
-      '1. Thought & Perspective (core tensions, blind spots, assumptions)\n' +
-      '2. Alignment with Memories & Goals\n' +
-      '3. Concrete Next Actions (clear numbered steps).'
+      'Cognitive Decision & ReThinking Brief for "' + topic + '":\n' +
+      '- Stored reflection: ' + reflection.id + '\n' +
+      '- Memory evidence (' + relatedNotes.length + '): ' +
+        (relatedNotes.length ? relatedNotes.map((n) => n.title + ' (' + cut(n.content, 100) + ')').join(' | ') : 'None yet') + '\n' +
+      '- Active goals: ' + (activeGoals.length ? activeGoals.map((g) => g.title).join(' | ') : 'None set') + '\n' +
+      '- Open tasks: ' + (openTasks.length ? openTasks.map((t) => t.title).join(' | ') : 'None') +
+      activeRulesBlock(state) +
+      '\n\nBreak down the answer clearly across:\n' +
+      '1. Core Trade-Offs & Assumptions\n' +
+      '2. Alignment with User Goals & Memory\n' +
+      '3. Risks & Reversibility\n' +
+      '4. Concrete Next Action.'
     );
   }
 
+  // ---------- 9. Daily Cognitive Briefing ----------
+  function handleBriefing(state) {
+    const today = todayISO();
+    const openTasks = state.tasks.filter((t) => t.status === 'open').sort((a, b) => b.priority - a.priority).slice(0, 4);
+    const pendingHabits = state.habits.filter((h) => !h.checkins.includes(today));
+    const dueCards = state.notes.filter((n) => n.sm2 && n.sm2.dueAt <= today).length;
+    const activeGoals = state.goals.filter((g) => g.status === 'active');
+
+    return (
+      'Daily Second Brain Briefing (' + today + '):\n' +
+      '- Knowledge Base: ' + state.notes.length + ' notes, ' + activeGoals.length + ' active goal(s), ' + state.rules.length + ' learned rule(s)\n' +
+      '- Top Focus Tasks: ' + (openTasks.length ? openTasks.map((t) => '[P' + t.priority + '] ' + t.title).join(' | ') : 'All clear!') + '\n' +
+      '- Habits Pending Today: ' + (pendingHabits.length ? pendingHabits.map((h) => h.name).join(', ') : (state.habits.length ? 'All done today!' : 'None tracked')) + '\n' +
+      '- Flashcards Due for Review: ' + dueCards +
+      activeRulesBlock(state) +
+      '\n\nGive the user an energizing, clear briefing of what matters most today.'
+    );
+  }
+
+  // ---------- 10. PII-Safe Export / Import / Dashboard ----------
   function stripPII(text) {
     return (text || '')
       .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL]')
@@ -431,116 +665,86 @@
       .replace(/\b(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{12,}\b/g, '[SECRET]');
   }
 
-  function exportCapsule(state) {
+  function exportCapsule(state, rawContent) {
+    const redact = /\b(safe|strip|pii|anon|share)\b/i.test(rawContent || '') || true;
+    const tx = (s) => (redact ? stripPII(s) : s);
     const capsule = {
-      schema: 'second-brain-capsule-v1',
+      schema: 'second-brain-capsule-v2',
       exportedAt: new Date().toISOString(),
-      notes: state.notes.map((n) => ({
-        title: stripPII(n.title),
-        content: stripPII(n.content),
-        category: n.category,
-        tags: n.tags || [],
-      })),
-      goals: state.goals.map((g) => ({ title: stripPII(g.title), status: g.status })),
-      rules: state.rules.map((r) => ({ rule: stripPII(r.rule), score: r.score })),
+      notes: state.notes.map((n) => ({ title: tx(n.title), content: tx(n.content), category: n.category, tags: n.tags || [] })),
+      tasks: state.tasks.map((t) => ({ title: tx(t.title), status: t.status, priority: t.priority })),
+      habits: state.habits.map((h) => ({ name: tx(h.name), checkins: h.checkins, bestStreak: h.bestStreak })),
+      goals: state.goals.map((g) => ({ title: tx(g.title), status: g.status })),
+      rules: state.rules.map((r) => ({ rule: tx(r.rule), score: r.score })),
     };
-    return (
-      'Exported PII-Stripped Knowledge Capsule (' + capsule.notes.length + ' notes, ' + capsule.goals.length + ' goals, ' + capsule.rules.length + ' rules):\n' +
-      '```json\n' + JSON.stringify(capsule) + '\n```\n' +
-      'Share this JSON block with the user so they can back it up or import it on another device.'
-    );
+    return 'Exported PII-Safe Second Brain Capsule (' + capsule.notes.length + ' notes, ' + capsule.tasks.length + ' tasks, ' + capsule.habits.length + ' habits, ' + capsule.goals.length + ' goals):\n```json\n' +
+      JSON.stringify(capsule) + '\n```\nProvide this backup JSON to the user.';
   }
 
   function importCapsule(state, rawJson) {
     const match = (rawJson || '').match(/\{[\s\S]*\}/);
-    if (!match) return 'Ask the user to paste the exported Knowledge Capsule JSON object to import.';
+    if (!match) return 'Ask the user to paste their exported Second Brain JSON backup to import.';
     let cap;
-    try {
-      cap = JSON.parse(match[0]);
-    } catch (e) {
-      return 'Invalid capsule JSON format. Ask the user to verify the JSON block.';
-    }
+    try { cap = JSON.parse(match[0]); } catch (e) { return 'Invalid JSON capsule. Ask the user to check the pasted JSON.'; }
     let added = 0;
     (cap.notes || []).forEach((n) => {
       if (n && n.content) {
         state.notes.push({
-          id: uid('note'),
-          title: cut(n.title || n.content, 65),
-          content: clean(n.content),
-          category: classifyPARA(n.content, n.category),
-          tags: Array.isArray(n.tags) ? n.tags.slice(0, 6) : extractTags(n.content),
-          links: [],
-          goalIds: [],
-          importance: 1,
-          createdAt: new Date().toISOString(),
+          id: uid('note'), title: cut(n.title || n.content, 65), content: clean(n.content),
+          category: classifyPARA(n.content, n.category), tags: Array.isArray(n.tags) ? n.tags.slice(0, 6) : extractTags(n.content),
+          links: [], goalIds: [], importance: 1, sm2: null, createdAt: new Date().toISOString(),
         });
         added++;
       }
     });
+    (cap.tasks || []).forEach((t) => {
+      if (t && t.title) state.tasks.push({ id: uid('task'), title: cut(t.title, 90), status: t.status === 'done' ? 'done' : 'open', priority: t.priority || 2, createdAt: new Date().toISOString() });
+    });
+    (cap.habits || []).forEach((h) => {
+      if (h && h.name) state.habits.push({ id: uid('hab'), name: cut(h.name, 70), checkins: h.checkins || [], bestStreak: h.bestStreak || 0, createdAt: new Date().toISOString() });
+    });
     (cap.goals || []).forEach((g) => {
-      if (g && g.title) {
-        state.goals.push({
-          id: uid('goal'),
-          title: cut(g.title, 90),
-          status: g.status === 'done' ? 'done' : 'active',
-          progress: g.status === 'done' ? 100 : 0,
-          keywords: tokenize(g.title),
-          createdAt: new Date().toISOString(),
-        });
-      }
+      if (g && g.title) state.goals.push({ id: uid('goal'), title: cut(g.title, 90), status: g.status === 'done' ? 'done' : 'active', progress: 0, keywords: tokenize(g.title), createdAt: new Date().toISOString() });
     });
     (cap.rules || []).forEach((r) => {
-      if (r && r.rule) {
-        state.rules.push({
-          id: uid('rule'),
-          rule: cut(r.rule, 140),
-          source: 'imported_capsule',
-          score: Number(r.score) || 3,
-          hits: 1,
-          createdAt: new Date().toISOString(),
-        });
-      }
+      if (r && r.rule) state.rules.push({ id: uid('rule'), rule: cut(r.rule, 140), source: 'imported', score: Number(r.score) || 4, hits: 1, createdAt: new Date().toISOString() });
     });
-    logEvent(state, 'import', 'Imported ' + added + ' capsule notes');
+    logEvent(state, 'import', 'Imported ' + added + ' notes');
     saveState(state);
-    return 'Successfully imported Knowledge Capsule (' + added + ' notes merged into Second Brain).';
+    return 'Imported Second Brain backup (' + added + ' notes merged).';
   }
 
   function buildDashboard(state) {
-    const paraCounts = { project: 0, area: 0, resource: 0, archive: 0 };
-    state.notes.forEach((n) => { paraCounts[n.category] = (paraCounts[n.category] || 0) + 1; });
-    const activeGoals = state.goals.filter((g) => g.status === 'active');
+    const para = { project: 0, area: 0, resource: 0, archive: 0 };
+    state.notes.forEach((n) => { para[n.category] = (para[n.category] || 0) + 1; });
+    const openTasks = state.tasks.filter((t) => t.status === 'open').length;
+    const dueCards = state.notes.filter((n) => n.sm2 && n.sm2.dueAt <= todayISO()).length;
 
     const snapshot = {
-      notes: state.notes.slice(-30),
+      notes: state.notes.slice(-35),
+      tasks: state.tasks.slice(-20),
+      habits: state.habits.slice(-15),
       goals: state.goals.slice(-15),
       rules: state.rules.slice(-15),
       capsules: state.capsules.slice(-10),
       stats: state.stats,
-      paraCounts,
+      para,
     };
 
     let stateParam = '';
     try {
       const json = JSON.stringify(snapshot);
-      if (json.length < 14000) {
-        stateParam = '?state=' + encodeURIComponent(json);
-      }
+      if (json.length < 15000) stateParam = '?state=' + encodeURIComponent(json);
     } catch (e) {}
 
-    const summary =
-      'Second Brain Evolution Dashboard:\n' +
-      '- Total Notes: ' + state.notes.length +
-      ' (Projects: ' + paraCounts.project + ', Areas: ' + paraCounts.area + ', Resources: ' + paraCounts.resource + ', Archives: ' + paraCounts.archive + ')\n' +
-      '- Active Goals: ' + activeGoals.length + ' / ' + state.goals.length + '\n' +
-      '- Evolving Rules (Genes): ' + state.rules.length + '\n' +
-      '- Distilled Capsules: ' + state.capsules.length + ' | Event Log: ' + state.events.length + '/' + MAX_EVENTS_BEFORE_DISTILL + '\n' +
-      (activeGoals.length ? '\nGoals:\n' + activeGoals.map((g) => '- ' + g.title).join('\n') : '') +
-      formatActiveRules(state) +
-      '\n\nSummarize the dashboard stats and recent growth for the user.';
-
     return {
-      result: summary,
+      result:
+        'Second Brain Cockpit:\n' +
+        '- Notes: ' + state.notes.length + ' (Projects ' + para.project + ', Areas ' + para.area + ', Resources ' + para.resource + ', Archives ' + para.archive + ')\n' +
+        '- Open Tasks: ' + openTasks + ' | Habits Tracked: ' + state.habits.length + ' | Due Flashcards: ' + dueCards + '\n' +
+        '- Active Goals: ' + state.goals.filter((g) => g.status === 'active').length + ' | Learned Rules: ' + state.rules.length +
+        activeRulesBlock(state) +
+        '\n\nSummarize the user’s Second Brain overview clearly.',
       webview: {
         url: 'webview.html' + stateParam,
         aspectRatio: 1.05,
@@ -553,11 +757,15 @@
     if (act && act !== 'auto') return act;
     const t = clean(rawText).toLowerCase();
     if (!t) return 'dashboard';
-    if (/\b(show dashboard|dashboard|evolution map|brain stats|show brain|stats)\b/.test(t)) return 'dashboard';
-    if (/\b(export capsule|export brain|share capsule|backup brain)\b/.test(t)) return 'export';
-    if (/\b(import capsule|import brain|load capsule)\b/.test(t) || /"schema"\s*:\s*"second-brain-capsule/.test(rawText || '')) return 'import';
+    if (/\b(show dashboard|dashboard|knowledge graph|brain map|cockpit|stats)\b/.test(t)) return 'dashboard';
+    if (/\b(briefing|digest|morning summary|daily summary|what matters today)\b/.test(t)) return 'briefing';
+    if (/\b(export|backup|share capsule)\b/.test(t)) return 'export';
+    if (/\b(import|restore)\b/.test(t) || /"schema"\s*:\s*"second-brain-capsule/.test(rawText || '')) return 'import';
     if (/\b(distill|compress memory|clean memory)\b/.test(t)) return 'distill';
-    if (/\b(rethink|rethinking|overthink|reflect on|analyze|plan)\b/.test(t)) return 'rethink';
+    if (/\b(quiz me|flashcard|review notes|test my memory|got it|forgot|easy)\b/.test(t)) return 'quiz';
+    if (/\b(habit|habits|streak|checked in|check in)\b/.test(t) || /^did .+ today$/i.test(t)) return 'habit';
+    if (/\b(task|tasks|todo|todos|focus queue|focus today|what should i do|check off)\b/.test(t)) return 'task';
+    if (/\b(rethink|deep think|work hard|overthink|decide|decision|should i|vs\.?|analyze|plan|reflect on)\b/.test(t)) return 'rethink';
     if (/\b(goal|goals|milestone)\b/.test(t)) return 'goal';
     if (/^(correction:|actually|wrong|from now on|always |never |i prefer|don't |stop )/i.test(t) || /\b(evolve|learn that)\b/.test(t)) return 'correct';
     if (/\b(what do i know|recall|find note|search notes|my notes|what did i save|do i have notes)\b/.test(t)) return 'recall';
@@ -582,36 +790,26 @@
       const state = loadState();
       const j = parseData(data);
       const rawAction = pick(j, ['action', 'mode', 'type']);
-      const content = pick(j, ['content', 'query', 'q', 'text', 'note', 'goal', 'prompt']);
+      const content = pick(j, ['content', 'query', 'q', 'text', 'note', 'goal', 'task', 'habit', 'prompt']);
       const category = pick(j, ['category', 'para']);
       const action = detectAction(content, rawAction);
 
-      if (action.includes('dash') || action.includes('stat') || action.includes('map')) {
-        return buildDashboard(state);
-      }
-      if (action.includes('export') || action.includes('capsule')) {
-        return { result: exportCapsule(state) };
-      }
-      if (action.includes('import')) {
-        return { result: importCapsule(state, content) };
-      }
+      if (action.includes('dash') || action.includes('stat') || action.includes('map') || action.includes('graph')) return buildDashboard(state);
+      if (action.includes('brief') || action.includes('digest')) return { result: handleBriefing(state) };
+      if (action.includes('export') || action.includes('capsule')) return { result: exportCapsule(state, content) };
+      if (action.includes('import')) return { result: importCapsule(state, content) };
       if (action.includes('distill')) {
         const count = distillInternal(state, false);
         saveState(state);
-        return { result: 'Distilled ' + count + ' older events into compact memory capsules. Total capsules: ' + state.capsules.length + '.' };
+        return { result: 'Distilled ' + count + ' older events into memory capsules (' + state.capsules.length + ' total).' };
       }
-      if (action.includes('goal')) {
-        return { result: handleGoals(state, content) };
-      }
-      if (action.includes('rethink') || action.includes('think') || action.includes('plan') || action.includes('analy')) {
-        return { result: handleRethink(state, content) };
-      }
-      if (action.includes('correct') || action.includes('evolv') || action.includes('pref') || action.includes('rule')) {
-        return { result: handleCorrection(state, content) };
-      }
-      if (action.includes('recall') || action.includes('search') || action.includes('find') || action.includes('get')) {
-        return { result: recallNotes(state, content) };
-      }
+      if (action.includes('quiz') || action.includes('flash') || action.includes('review')) return { result: handleQuiz(state, content) };
+      if (action.includes('habit') || action.includes('streak')) return { result: handleHabits(state, content) };
+      if (action.includes('task') || action.includes('todo') || action.includes('focus')) return { result: handleTasks(state, content) };
+      if (action.includes('goal')) return { result: handleGoals(state, content) };
+      if (action.includes('rethink') || action.includes('decid') || action.includes('think') || action.includes('plan') || action.includes('analy')) return { result: handleRethink(state, content) };
+      if (action.includes('correct') || action.includes('evolv') || action.includes('pref') || action.includes('rule')) return { result: handleCorrection(state, content) };
+      if (action.includes('recall') || action.includes('search') || action.includes('find')) return { result: recallNotes(state, content) };
       return { result: saveNote(state, content, { category }) };
     },
   };
@@ -619,11 +817,10 @@
 
 window['ai_edge_gallery_get_result'] = async (data) => {
   try {
-    const out = window.SecondBrain.run(data);
-    return JSON.stringify(out);
+    return JSON.stringify(window.SecondBrain.run(data));
   } catch (e) {
     return JSON.stringify({
-      result: 'Second Brain error (' + (e && e.message ? e.message : e) + '). Ask the user to rephrase their request.',
+      result: 'Second Brain error (' + (e && e.message ? e.message : e) + '). Ask the user to rephrase.',
     });
   }
 };
