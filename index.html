@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gemma Skills — Free Web Search & Scrape for Google AI Edge Gallery</title>
+  <title>Omni Web — Free Agent Skill for Google AI Edge Gallery</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -17,218 +17,192 @@
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
-      padding: 2rem 1rem 4rem;
-      line-height: 1.55;
+      padding: 2.25rem 1rem 4rem;
+      line-height: 1.6;
       color: var(--text);
       background: var(--bg);
     }
-    h1, h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; margin-top: 1.75rem; }
+    h1, h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; margin-top: 2rem; }
     h1 { margin-top: 0; }
-    .note {
-      background: #ddf4ff;
-      border: 1px solid #54aeff66;
-      border-radius: 6px;
-      padding: 0.85rem 1rem;
-      margin: 1rem 0;
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin: 1rem 0 1.5rem;
     }
-    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-    th, td { border: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; vertical-align: top; }
-    th { background: var(--surface); }
+    .url-box {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 0.75rem;
+    }
     code, pre {
       background: var(--surface);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.88em;
     }
-    code { padding: 0.15em 0.35em; word-break: break-all; }
+    code { padding: 0.2em 0.45em; word-break: break-all; border: 1px solid var(--border); }
     pre { padding: 1rem; overflow-x: auto; white-space: pre-wrap; border: 1px solid var(--border); }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
-    .badge {
-      display: inline-block;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 0.1rem 0.45rem;
-      border-radius: 999px;
-      background: #dafbe1;
-      color: #116329;
-      margin-left: 0.35rem;
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
     }
-    .copy-btn {
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      background: var(--bg);
+    }
+    .card strong { display: block; margin-bottom: 0.2rem; }
+    .card span { color: var(--muted); font-size: 0.92rem; }
+    .btn {
       font: inherit;
-      font-size: 0.8rem;
-      padding: 0.25rem 0.6rem;
+      font-size: 0.85rem;
+      padding: 0.35rem 0.75rem;
       border: 1px solid var(--border);
       border-radius: 6px;
-      background: var(--bg);
+      background: #fff;
       cursor: pointer;
-      margin-top: 0.35rem;
     }
-    .copy-btn:hover { background: var(--surface); }
+    .btn:hover { background: var(--surface); }
+    .btn-primary {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #1a7f37; }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
     .runner {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 8px;
       padding: 1rem;
       margin: 1rem 0;
     }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    select, input, button.primary {
+    input {
+      flex: 1;
+      min-width: 240px;
       font: inherit;
-      padding: 0.45rem 0.65rem;
+      padding: 0.45rem 0.7rem;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: #fff;
     }
-    input { flex: 1; min-width: 220px; }
-    button.primary {
-      background: var(--green);
-      color: #fff;
-      border-color: var(--green);
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button.primary:disabled { opacity: 0.6; cursor: wait; }
     iframe { display: none; }
     .muted { color: var(--muted); font-size: 0.92rem; }
   </style>
 </head>
 <body>
-  <h1>Gemma Skills for Google AI Edge Gallery</h1>
-  <p>Free, zero-API-key web search, anonymous search, weather, and webpage scraping skills tuned for <strong>Gemma 2B</strong> in Google AI Edge Gallery.</p>
+  <h1>Omni Web — Agent Skill for Gemma</h1>
+  <p>A free, zero-API-key all-in-one internet skill for <strong>Google AI Edge Gallery</strong>. Designed for on-device Gemma models with automatic keyword triggering, anonymous privacy search, full webpage scraping, and live public knowledge tools.</p>
 
-  <div class="note">
-    <strong>Fixing <code>allow-scripts permission is not set</code>:</strong><br />
-    Do not paste <code>raw.githubusercontent.com</code> or <code>github.com/blob</code> URLs into Google AI Edge Gallery—GitHub serves those as <code>text/plain</code> with a sandbox CSP that blocks JavaScript. Always use a static site URL (GitHub Pages or this hosted page) so <code>scripts/index.html</code> runs with full script execution rights.
+  <div class="hero">
+    <strong>Install in Google AI Edge Gallery</strong>
+    <p class="muted" style="margin: 0.35rem 0 0;">Open <strong>Agent Skills &rarr; Skills &rarr; + &rarr; Load skill from URL</strong> and paste:</p>
+    <div class="url-box">
+      <code id="skillUrl"></code>
+      <button id="copyBtn" class="btn" type="button">Copy URL</button>
+      <a id="mdLink" href="#">View SKILL.md</a>
+      <a id="jsLink" href="#">View scripts/index.html</a>
+    </div>
   </div>
 
-  <h2>Skill URLs to Add in Google AI Edge Gallery</h2>
-  <p class="muted">Tap <strong>Skills &rarr; + &rarr; Load skill from URL</strong> and paste one of the folder URLs below (without <code>/SKILL.md</code>):</p>
+  <h2>What It Can Do</h2>
+  <div class="grid">
+    <div class="card">
+      <strong>Web Search</strong>
+      <span>Searches DuckDuckGo, Yahoo, DuckDuckGo Instant Answers, Wikipedia, Hacker News, and Wikinews with rich top-page excerpts.</span>
+    </div>
+    <div class="card">
+      <strong>Anonymous Search</strong>
+      <span>Automatically switches to privacy-only search engines with no cookies and no referrer when you ask to search privately or anonymously.</span>
+    </div>
+    <div class="card">
+      <strong>Webpage Scraper &amp; Links</strong>
+      <span>Reads full readable text from any URL, extracts up to 25 clean links, and checks Internet Archive Wayback snapshots.</span>
+    </div>
+    <div class="card">
+      <strong>Live Weather &amp; Forecast</strong>
+      <span>Current temperature, humidity, wind, precipitation, and 4-day forecasts for any city via Open-Meteo.</span>
+    </div>
+    <div class="card">
+      <strong>Crypto &amp; Currency Rates</strong>
+      <span>Live cryptocurrency prices (CoinGecko) and real-time ECB currency conversions (Frankfurter).</span>
+    </div>
+    <div class="card">
+      <strong>Developer &amp; Research Tools</strong>
+      <span>Search GitHub repositories, npm packages, StackOverflow Q&amp;A, Cloudflare DNS records, and CrossRef academic papers.</span>
+    </div>
+    <div class="card">
+      <strong>Knowledge &amp; Reference</strong>
+      <span>Look up dictionary definitions &amp; synonyms, country profiles, and books via Open Library.</span>
+    </div>
+  </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Skill</th>
-        <th>Best For</th>
-        <th>Skill Folder URL &amp; Files</th>
-      </tr>
-    </thead>
-    <tbody id="skillsBody"></tbody>
-  </table>
-
-  <h2>Test Any Skill Live</h2>
+  <h2>Try It Live</h2>
   <div class="runner">
     <div class="row">
-      <select id="skillSelect">
-        <option value="web-tools">web-tools (all-in-one)</option>
-        <option value="web-search">web-search</option>
-        <option value="anonymous-search">anonymous-search</option>
-        <option value="web-scrape">web-scrape</option>
-      </select>
       <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
-      <button id="runBtn" class="primary" type="button">Run Skill</button>
+      <button id="runBtn" class="btn btn-primary" type="button">Run Omni Web</button>
     </div>
     <div class="row">
-      <button class="copy-btn" type="button" data-preset="web-tools" data-payload='{"query":"weather in tokyo"}'>Preset: Weather</button>
-      <button class="copy-btn" type="button" data-preset="web-tools" data-payload='{"query":"search anonymously for best privacy browsers"}'>Preset: Anonymous Search</button>
-      <button class="copy-btn" type="button" data-preset="web-scrape" data-payload='{"url":"https://example.com","mode":"text"}'>Preset: Scrape Page</button>
-      <button class="copy-btn" type="button" data-preset="web-scrape" data-payload='{"url":"https://news.ycombinator.com","mode":"links"}'>Preset: Extract Links</button>
+      <button class="btn" type="button" data-payload='{"query":"search anonymously for best privacy browsers"}'>Anonymous Search</button>
+      <button class="btn" type="button" data-payload='{"query":"weather in tokyo"}'>Weather</button>
+      <button class="btn" type="button" data-payload='{"query":"bitcoin and ethereum price"}'>Crypto</button>
+      <button class="btn" type="button" data-payload='{"query":"100 USD to EUR"}'>Currency</button>
+      <button class="btn" type="button" data-payload='{"query":"define ephemeral"}'>Dictionary</button>
+      <button class="btn" type="button" data-payload='{"query":"github google gemma"}'>GitHub</button>
+      <button class="btn" type="button" data-payload='{"url":"https://example.com","mode":"text"}'>Scrape URL</button>
+      <button class="btn" type="button" data-payload='{"url":"https://news.ycombinator.com","mode":"links"}'>Extract Links</button>
+      <button class="btn" type="button" data-payload='{"url":"https://example.com","mode":"wayback"}'>Wayback</button>
     </div>
-    <pre id="output">Choose a skill and click "Run Skill" to test window.ai_edge_gallery_get_result() directly.</pre>
+    <pre id="output">Click "Run Omni Web" or choose a preset above to test the skill directly in your browser.</pre>
     <iframe id="sandbox" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
 
-  <h2>How to Host on GitHub Pages</h2>
-  <ol>
-    <li>Push this repository to GitHub (keep the empty <code>.nojekyll</code> file in the root).</li>
-    <li>Open <strong>Settings &rarr; Pages</strong> in your GitHub repository.</li>
-    <li>Under <strong>Build and deployment</strong>, select <strong>Deploy from a branch</strong> with <code>main</code> and <code>/ (root)</code>.</li>
-    <li>Paste <code>https://&lt;your-username&gt;.github.io/&lt;repo-name&gt;/skills/web-tools</code> into Google AI Edge Gallery.</li>
-  </ol>
-
   <script>
-    const SKILLS = [
-      {
-        name: 'web-tools',
-        badge: 'Recommended',
-        desc: 'All-in-one skill for Gemma 2B: web search, automatic anonymous search, weather, page scraping, and link extraction.'
-      },
-      {
-        name: 'web-search',
-        desc: 'General internet search (auto-switches to anonymous engines if private/anonymous keywords appear).'
-      },
-      {
-        name: 'anonymous-search',
-        desc: 'Privacy-only search using DuckDuckGo and Wikipedia with no cookies and no referrer.'
-      },
-      {
-        name: 'web-scrape',
-        desc: 'Opens any URL and returns clean readable text or a list of links.'
-      }
-    ];
-
     const baseHref = window.location.href.replace(/index\.html$/, '').replace(/\/?$/, '/');
-    const tbody = document.getElementById('skillsBody');
+    const skillUrl = new URL('skills/omni-web', baseHref).href;
+    document.getElementById('skillUrl').textContent = skillUrl;
+    document.getElementById('mdLink').href = skillUrl + '/SKILL.md';
+    document.getElementById('jsLink').href = skillUrl + '/scripts/index.html';
 
-    SKILLS.forEach((s) => {
-      const folderUrl = new URL('skills/' + s.name, baseHref).href;
-      const mdUrl = folderUrl + '/SKILL.md';
-      const jsUrl = folderUrl + '/scripts/index.html';
-      const tr = document.createElement('tr');
-      tr.innerHTML =
-        '<td><strong>' + s.name + '</strong>' + (s.badge ? '<span class="badge">' + s.badge + '</span>' : '') + '</td>' +
-        '<td>' + s.desc + '</td>' +
-        '<td>' +
-          '<div><code>' + folderUrl + '</code></div>' +
-          '<button class="copy-btn" type="button" data-copy="' + folderUrl + '">Copy Skill URL</button> · ' +
-          '<a href="' + mdUrl + '">SKILL.md</a> · ' +
-          '<a href="' + jsUrl + '">scripts/index.html</a>' +
-        '</td>';
-      tbody.appendChild(tr);
+    document.getElementById('copyBtn').addEventListener('click', (e) => {
+      if (navigator.clipboard) navigator.clipboard.writeText(skillUrl);
+      e.target.textContent = 'Copied!';
+      setTimeout(() => { e.target.textContent = 'Copy URL'; }, 1500);
     });
 
-    document.addEventListener('click', (e) => {
-      const copyUrl = e.target.getAttribute('data-copy');
-      if (copyUrl && navigator.clipboard) {
-        navigator.clipboard.writeText(copyUrl);
-        e.target.textContent = 'Copied!';
-        setTimeout(() => { e.target.textContent = 'Copy Skill URL'; }, 1500);
-      }
-      const preset = e.target.getAttribute('data-preset');
-      if (preset) {
-        document.getElementById('skillSelect').value = preset;
-        document.getElementById('payloadInput').value = e.target.getAttribute('data-payload');
-      }
-    });
-
-    const skillSelect = document.getElementById('skillSelect');
     const payloadInput = document.getElementById('payloadInput');
     const runBtn = document.getElementById('runBtn');
     const outputEl = document.getElementById('output');
     const sandbox = document.getElementById('sandbox');
 
-    skillSelect.addEventListener('change', () => {
-      if (skillSelect.value === 'web-scrape') {
-        payloadInput.value = '{"url":"https://example.com","mode":"text"}';
-      } else if (skillSelect.value === 'anonymous-search') {
-        payloadInput.value = '{"query":"best privacy browsers"}';
-      } else {
-        payloadInput.value = '{"query":"latest linux kernel version"}';
-      }
+    document.addEventListener('click', (e) => {
+      const p = e.target.getAttribute('data-payload');
+      if (p) payloadInput.value = p;
     });
 
     runBtn.addEventListener('click', () => {
-      const name = skillSelect.value;
       const data = payloadInput.value;
       runBtn.disabled = true;
-      outputEl.textContent = 'Running ' + name + '...';
+      outputEl.textContent = 'Running Omni Web...';
       sandbox.onload = async () => {
         try {
           const fn = sandbox.contentWindow && sandbox.contentWindow['ai_edge_gallery_get_result'];
           if (typeof fn !== 'function') {
-            outputEl.textContent = 'Error: ai_edge_gallery_get_result not found.';
+            outputEl.textContent = 'Error: skill script failed to initialize.';
             return;
           }
           const raw = await fn(data);
@@ -244,7 +218,7 @@
           runBtn.disabled = false;
         }
       };
-      sandbox.src = new URL('skills/' + encodeURIComponent(name) + '/scripts/index.html?t=' + Date.now(), baseHref).href;
+      sandbox.src = new URL('skills/omni-web/scripts/index.html?t=' + Date.now(), baseHref).href;
     });
   </script>
 </body>

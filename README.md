@@ -1,32 +1,47 @@
-# Gemma Skills
+# Omni Web — Gemma Agent Skill
 
-A collection of free, zero-API-key agent skills tuned for **Gemma 2B** running in the Google AI Edge Gallery app.
+A free, zero-API-key all-in-one internet skill for Gemma models in the **Google AI Edge Gallery** app.
 
-## Skills
+## Features
 
-| Skill | Folder | What it does |
-|---|---|---|
-| web-tools | `skills/web-tools` | **Recommended all-in-one skill for Gemma 2B.** Handles web search, automatic anonymous search, live weather, webpage scraping, and link extraction from one skill. Triggered by `search`, `browser`, `browse`, `go to internet`, `go online`, `anonymous`, `private`, `open`, `scrape`, `weather`, `latest`, `news`, etc. |
-| web-search | `skills/web-search` | Searches the internet (DuckDuckGo, Yahoo, DuckDuckGo Instant, Wikipedia, Hacker News, Open-Meteo weather). Automatically switches to anonymous privacy-only engines when private/anonymous keywords appear. |
-| anonymous-search | `skills/anonymous-search` | Privacy-only search using DuckDuckGo and Wikipedia with no cookies and no referrer. Triggered by `anonymous`, `private`, `incognito`, `untraceable`, `tor`. |
-| web-scrape | `skills/web-scrape` | Opens any URL and reads clean page text or extracts links. Triggered by URLs or `open`, `visit`, `read this page`, `scrape`, `links`. |
+| Capability | Trigger Examples |
+|---|---|
+| **Web Search** | `"search for latest linux kernel"`, `"go online and check..."`, `"browse..."` |
+| **Anonymous Search** | `"search anonymously for privacy browsers"`, `"private search..."`, `"incognito..."` |
+| **Webpage Scraper** | `"open https://example.com"`, `"read and summarize this page"` |
+| **Link Extractor** | `"get links from https://news.ycombinator.com"` |
+| **Wayback Archive** | `"check wayback archive for https://example.com"` |
+| **Live Weather** | `"weather in Tokyo"`, `"forecast for London"` |
+| **Crypto Prices** | `"bitcoin and ethereum price"` |
+| **Currency Converter** | `"100 USD to EUR"` |
+| **Dictionary** | `"define ephemeral"`, `"synonyms for resilient"` |
+| **DNS Lookup** | `"dns records for example.com"`, `"mx record for github.com"` |
+| **Country Info** | `"capital and population of Japan"` |
+| **GitHub & npm** | `"github repos for gemma"`, `"npm package express"` |
+| **StackOverflow** | `"stackoverflow error in javascript fetch"` |
+| **Academic Papers & Books** | `"research paper on transformers"`, `"book Dune"` |
 
-## Fixing "allow-scripts permission is not set"
+## Install in Google AI Edge Gallery
 
-If Google AI Edge Gallery shows `"allow-scripts permission is not set"`, it means the skill was loaded from `raw.githubusercontent.com` or a `github.com/blob` URL, which GitHub serves as `text/plain` with a restrictive `sandbox` CSP header.
-
-**Fix:** Always load the skill from a **GitHub Pages** static URL (not `raw.githubusercontent.com`):
+1. Open **Google AI Edge Gallery** and select **Agent Skills** with your Gemma model.
+2. Tap **Skills → + → Load skill from URL**.
+3. Paste the skill folder URL:
 
 ```text
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/web-tools
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/web-search
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/anonymous-search
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/web-scrape
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/omni-web
 ```
 
-## How to turn on GitHub Pages
+4. Switch the skill on and prompt normally—no API keys or accounts required.
 
-1. Push this repository to GitHub (keep `.nojekyll` and `index.html` in the root).
-2. In your repository on GitHub, open **Settings &rarr; Pages**.
-3. Under **Build and deployment**, pick **Deploy from a branch** with `main` and `/ (root)`.
-4. Once deployed, open `<your-pages-url>/skills/web-tools/SKILL.md` in a browser to verify raw markdown appears, then add `<your-pages-url>/skills/web-tools` in Google AI Edge Gallery (**Skills &rarr; + &rarr; Load skill from URL**).
+## Repository Layout
+
+```text
+.nojekyll
+index.html
+README.md
+skills/
+  omni-web/
+    SKILL.md
+    scripts/
+      index.html
+```
