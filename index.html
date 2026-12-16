@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gemma Skills — Omni Web, Second Brain &amp; Grandmaster Chess for Google AI Edge Gallery</title>
+  <title>Gemma Skills — Omni Web, Second Brain, Grandmaster Chess &amp; Critical Thinker</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -148,6 +148,10 @@
       <strong>Grandmaster Chess — Survival Mode</strong>
       <span>Full-rules alpha-beta + quiescence + PeSTO chess engine fighting for survival at full strength, paired with a tap-to-play interactive board card and eval bar.</span>
     </div>
+    <div class="card">
+      <strong>Critical Thinker — Logic &amp; Fact Audit</strong>
+      <span>SCQA, 5 Whys, First Principles, Steelman counterarguments, Goodhart &amp; bias radar, Socratic coaching, and automatic live web fact lookup.</span>
+    </div>
   </div>
 
   <h2>Try All Skills Live</h2>
@@ -157,6 +161,7 @@
         <option value="omni-web">omni-web (Online Web Toolkit)</option>
         <option value="second-brain">second-brain (100% Offline Cognitive Brain)</option>
         <option value="grandmaster-chess">grandmaster-chess (100% Offline Survival Engine)</option>
+        <option value="critical-thinker">critical-thinker (Logic, Biases &amp; Live Fact Check)</option>
       </select>
       <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
       <button id="runBtn" class="btn btn-primary" type="button">Run Skill</button>
@@ -177,6 +182,9 @@
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"black"}'>Chess: Black (AI Goes 1st)</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"e4"}'>Chess: Play e4</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"hint"}'>Chess: Engine Hint</button>
+      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}'>Think: Support Bonus Audit</button>
+      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should we make our product open source?","mode":"steelman"}'>Think: Open Source Steelman</button>
+      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should I quit my job to build an AI startup?","mode":"socratic"}'>Think: Socratic Coach</button>
     </div>
     <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
     <iframe id="dashFrame" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -205,6 +213,13 @@
         badge: '100% Offline',
         badgeClass: 'pill pill-offline',
         desc: 'Full-rules survival chess engine using opening theory, iterative-deepening Negamax alpha-beta pruning, quiescence search, and PeSTO evaluation—paired with a tap-to-play interactive board card.'
+      },
+      {
+        name: 'critical-thinker',
+        title: 'Critical Thinker',
+        badge: 'Live Facts + Logic',
+        badgeClass: 'pill',
+        desc: 'SCQA framing, 5 Whys, First Principles, Steelman counterarguments, 12-month Pre-Mortems, cognitive bias & Goodhart radar, Socratic coaching, and automatic web fact verification.'
       }
     ];
 
@@ -254,6 +269,8 @@
         payloadInput.value = '{"action":"dashboard"}';
       } else if (skillSelect.value === 'grandmaster-chess') {
         payloadInput.value = '{"move":"setup"}';
+      } else if (skillSelect.value === 'critical-thinker') {
+        payloadInput.value = '{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}';
       } else {
         payloadInput.value = '{"query":"latest linux kernel version"}';
       }

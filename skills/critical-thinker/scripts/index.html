@@ -1,0 +1,630 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/*
+ * Critical Thinker — Multi-Framework Decision, Bias, Assumption & Live Fact-Verification Engine
+ * Tuned for Gemma 2B & 4B in Google AI Edge Gallery. Zero API keys; online fact lookup + offline fallback.
+ */
+(function () {
+  const STORAGE_KEY = 'gemma_critical_v1';
+  const MAX_SNIPPET = 250;
+
+  function decodeEntities(s) {
+    return (s || '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#0*39;|&apos;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&nbsp;/g, ' ');
+  }
+
+  function clean(s) {
+    return decodeEntities(s).replace(/\s+/g, ' ').trim();
+  }
+
+  function cut(s, n) {
+    s = clean(s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function timed(url, opts, ms) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms || 4500);
+    return fetch(
+      url,
+      Object.assign({ signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }, opts || {})
+    ).finally(() => clearTimeout(t));
+  }
+
+  // ---------- 1. Live Internet Fact-Verification (Free, Zero API Keys) ----------
+  function extractSearchTopics(query) {
+    const stop = new Set([
+      'conduct', 'critical', 'thinking', 'analysis', 'analyze', 'analyse', 'evaluate', 'assess',
+      'stress', 'test', 'challenge', 'steelman', 'counterargument', 'counter', 'argument', 'devils',
+      'advocate', 'red', 'team', 'premortem', 'whys', 'scqa', 'first', 'principles', 'evidence',
+      'assumptions', 'separate', 'identify', 'what', 'would', 'change', 'decision', 'consider',
+      'about', 'should', 'could', 'would', 'making', 'our', 'your', 'their', 'this', 'that',
+      'with', 'from', 'into', 'over', 'time', 'case', 'give', 'strongest', 'then', 'please',
+      'think', 'critically', 'fact', 'check', 'verify', 'socratic', 'question', 'questions',
+      'one', 'at', 'for', 'the', 'and', 'are', 'was', 'were', 'have', 'has', 'had', 'not',
+      'paying', 'doing', 'getting', 'more', 'less', 'true', 'false', 'good', 'bad', 'idea'
+    ]);
+    const words = clean(query)
+      .toLowerCase()
+      .replace(/[^a-z0-9\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !stop.has(w));
+    const unique = [...new Set(words)].slice(0, 7);
+    const core = unique.join(' ') || cut(clean(query), 60);
+    return {
+      core,
+      factQuery: core + ' evidence study data',
+      counterQuery: core + ' risks criticism unintended consequences downsides',
+    };
+  }
+
+  function parseJinaDDG(md) {
+    const out = [];
+    const seen = new Set();
+    const matches = [...md.matchAll(/## \[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)];
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const title = clean(m[1]);
+      let href = m[2];
+      const uddg = href.match(/[?&]uddg=([^&]+)/);
+      if (uddg) { try { href = decodeURIComponent(uddg[1]); } catch (e) {} }
+      if (/duckduckgo\.com\/y\.js|ad_provider|ad_domain/.test(href)) continue;
+      if (!href.startsWith('http') || seen.has(href)) continue;
+
+      const start = m.index + m[0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : md.length;
+      let rest = md
+        .slice(start, end)
+        .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`>#|]/g, ' ');
+      rest = clean(rest);
+      seen.add(href);
+      out.push({ title: cut(title, 90), url: href, snippet: cut(rest, MAX_SNIPPET), engine: 'DuckDuckGo' });
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+
+  async function searchDDG(q) {
+    const target = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=wt-wt';
+    const r = await timed('https://r.jina.ai/' + target, {}, 4800);
+    if (!r.ok) return [];
+    return parseJinaDDG(await r.text());
+  }
+
+  async function wikiFacts(q) {
+    const r = await timed(
+      'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=2&srsearch=' + encodeURIComponent(q),
+      {},
+      3800
+    );
+    if (!r.ok) return [];
+    const j = await r.json();
+    const hits = (j.query && j.query.search) || [];
+    if (!hits.length) return [];
+    const out = hits.map((h) => ({
+      title: h.title,
+      url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(h.title.replace(/ /g, '_')),
+      snippet: cut((h.snippet || '').replace(/<[^>]+>/g, ''), MAX_SNIPPET),
+      engine: 'Wikipedia',
+    }));
+    try {
+      const sr = await timed('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hits[0].title.replace(/ /g, '_')), {}, 3000);
+      if (sr.ok) {
+        const sj = await sr.json();
+        if (sj && sj.extract) out[0].snippet = cut(sj.extract, 320);
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  async function ddgInstant(q) {
+    const r = await timed('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1', {}, 3500);
+    if (!r.ok) return [];
+    const j = await r.json();
+    const out = [];
+    if (j.AbstractText) {
+      out.push({ title: j.Heading || q, url: j.AbstractURL || 'https://duckduckgo.com', snippet: cut(j.AbstractText, 280), engine: 'DDG Instant' });
+    }
+    return out;
+  }
+
+  async function crossrefPapers(q) {
+    const r = await timed('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=2', {}, 4000);
+    if (!r.ok) return [];
+    const j = await r.json();
+    const items = (j.message && j.message.items) || [];
+    return items.map((w) => {
+      const year = (w.published && w.published['date-parts'] && w.published['date-parts'][0] && w.published['date-parts'][0][0]) || '';
+      const authors = (w.author || []).slice(0, 2).map((a) => a.family || a.given).filter(Boolean).join(', ');
+      return {
+        title: cut((w.title && w.title[0]) || 'Academic Study', 85) + (year ? ' (' + year + ')' : ''),
+        url: w.URL || (w.DOI ? 'https://doi.org/' + w.DOI : 'https://www.crossref.org/'),
+        snippet: (authors ? 'Authors: ' + authors + '. ' : '') + (w['container-title'] && w['container-title'][0] ? 'Journal: ' + w['container-title'][0] : 'Peer-reviewed study'),
+        engine: 'CrossRef',
+      };
+    });
+  }
+
+  async function hnDebates(q) {
+    const r = await timed('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(q) + '&hitsPerPage=2', {}, 3500);
+    if (!r.ok) return [];
+    const j = await r.json();
+    return (j.hits || [])
+      .filter((h) => h.title && (h.url || h.objectID))
+      .map((h) => ({
+        title: cut(h.title, 85),
+        url: h.url || 'https://news.ycombinator.com/item?id=' + h.objectID,
+        snippet: 'Practitioner discussion (' + (h.points || 0) + ' pts, ' + (h.num_comments || 0) + ' comments)',
+        engine: 'Hacker News',
+      }));
+  }
+
+  async function gatherWebEvidence(query, skipWeb) {
+    if (skipWeb) return { online: false, sources: [], proSources: [], counterSources: [], queryCore: '' };
+    const topics = extractSearchTopics(query);
+    const settled = await Promise.allSettled([
+      searchDDG(topics.factQuery),
+      searchDDG(topics.counterQuery),
+      wikiFacts(topics.core),
+      ddgInstant(topics.core),
+      crossrefPapers(topics.core),
+      hnDebates(topics.core),
+    ]);
+
+    const ddgPro = settled[0].status === 'fulfilled' ? settled[0].value : [];
+    const ddgCon = settled[1].status === 'fulfilled' ? settled[1].value : [];
+    const wiki = settled[2].status === 'fulfilled' ? settled[2].value : [];
+    const inst = settled[3].status === 'fulfilled' ? settled[3].value : [];
+    const papers = settled[4].status === 'fulfilled' ? settled[4].value : [];
+    const hn = settled[5].status === 'fulfilled' ? settled[5].value : [];
+
+    const seen = new Set();
+    const dedup = (arr, stance) => {
+      const out = [];
+      for (const item of arr) {
+        if (!item || !item.url || seen.has(item.url)) continue;
+        seen.add(item.url);
+        out.push(Object.assign({}, item, { stance }));
+      }
+      return out;
+    };
+
+    const proSources = dedup([...inst, ...wiki, ...ddgPro, ...papers], 'evidence');
+    const counterSources = dedup([...ddgCon, ...hn], 'counter');
+    const sources = [...proSources.slice(0, 4), ...counterSources.slice(0, 3)];
+
+    return {
+      online: sources.length > 0,
+      queryCore: topics.core,
+      proSources: proSources.slice(0, 4),
+      counterSources: counterSources.slice(0, 3),
+      sources,
+    };
+  }
+
+  // ---------- 2. Fallacy & Cognitive Bias Radar ----------
+  function detectBiasesAndFallacies(text) {
+    const low = (text || '').toLowerCase();
+    const flags = [];
+
+    if (/\b(bonus|bonuses|quota|quotas|kpi|kpis|metric|metrics|target|targets|ticket|tickets|closing|commission|incentive|incentives|reward|score|count)\b/.test(low)) {
+      flags.push({
+        name: "Goodhart's Law & Perverse Incentives",
+        severity: 'high',
+        why: 'When a proxy metric becomes a target for rewards, people optimize the number instead of the real outcome (e.g., rushing/splitting work or dodging hard cases).',
+        check: 'What metric could be gamed, and what quality/satisfaction guardrail balances it?',
+      });
+    }
+    if (/\b(either|only two|must choose|all or nothing|vs\.?|versus|or not|whether to)\b/.test(low) || /\bshould (we|i)\b/.test(low)) {
+      flags.push({
+        name: 'False Dilemma / Binary Framing',
+        severity: 'medium',
+        why: 'Complex decisions rarely have only two poles ("all-in vs do nothing"). Middle paths, pilots, or hybrid tiers often capture upside with capped risk.',
+        check: 'What 3rd or hybrid option captures 80% of the benefit at 20% of the downside?',
+      });
+    }
+    if (/\b(already spent|already invested|wasted|so far|sunk|came this far|years on)\b/.test(low)) {
+      flags.push({
+        name: 'Sunk Cost Fallacy',
+        severity: 'high',
+        why: 'Past unrecoverable time or money cannot be changed; continuing solely to justify prior spend compounds losses.',
+        check: 'If starting fresh with zero prior investment today, would you still choose this?',
+      });
+    }
+    if (/\b(always|never|everyone|nobody|guaranteed|100%|impossible|obviously|clearly|proven|just|simply|easily)\b/.test(low)) {
+      flags.push({
+        name: 'Overconfidence & Planning Fallacy',
+        severity: 'medium',
+        why: 'Absolute certainty ("always/never/guaranteed/easily") masks edge cases, operational friction, and unexpected delays.',
+        check: 'Under what realistic condition does this fail or take 2-3x longer?',
+      });
+    }
+    if (/\b(because|causes|leads to|proves|therefore|results in)\b/.test(low)) {
+      flags.push({
+        name: 'Causal Leap / Confounding Bias',
+        severity: 'medium',
+        why: 'Observed correlation or a plausible mechanism is not proof of causation; hidden confounders or reverse causality may drive the outcome.',
+        check: 'What alternative variable could explain both X and Y?',
+      });
+    }
+    if (/\b(google|apple|amazon|meta|tesla|openai|competitor|industry standard|best practice|experts say|successful)\b/.test(low)) {
+      flags.push({
+        name: 'Survivorship & Cargo-Cult Bias',
+        severity: 'medium',
+        why: 'Copying what visible winners do overlooks thousands of failed companies that copied the same tactic under different constraints.',
+        check: 'Which key resources or constraints differ between them and your actual situation?',
+      });
+    }
+    if (/\b(open source|open-source|free|pricing|monetize|revenue|profit|growth|scale|hire|fire|bonus|support|product|strategy|launch|migrate|rewrite)\b/.test(low)) {
+      flags.push({
+        name: 'Second-Order Decay Over Time',
+        severity: 'high',
+        why: 'First-order gains (speed, hype, short-term savings) frequently invert at 6–18 months as incentives, maintenance burden, and competitor reactions compound.',
+        check: 'What happens in Month 6 and Month 18 after everyone adapts to this policy?',
+      });
+    }
+
+    flags.push({
+      name: 'Confirmation & Availability Bias',
+      severity: 'low',
+      why: 'We naturally weight vivid examples and evidence that confirm our starting intuition more heavily than base rates.',
+      check: 'Have you actively sought the strongest disconfirming data before deciding?',
+    });
+
+    return flags.slice(0, 5);
+  }
+
+  // ---------- 3. Multi-Framework Critical Synthesis ----------
+  function buildCriticalDossier(query, web, mode) {
+    const q = clean(query);
+    const low = q.toLowerCase();
+    const biases = detectBiasesAndFallacies(q);
+
+    const isOpenSource = /\b(open source|open-source|foss|mit license|apache|gpl)\b/.test(low);
+    const isIncentive = /\b(bonus|bonuses|kpi|metric|ticket|tickets|commission|incentive|support staff|quota)\b/.test(low);
+    const isPersonalDecision = /\b(should i|quit|job|move|buy|sell|invest|degree|startup|relationship|car|house|career)\b/.test(low);
+    const isTechChoice = /\b(rewrite|migrate|framework|database|architecture|ai|model|cloud|monolith|microservices)\b/.test(low);
+
+    // SCQA Framing
+    const scqa = {
+      situation: 'You are evaluating: "' + cut(q, 140) + '".',
+      complication: isIncentive
+        ? 'Rewarding output volume creates a tension between short-term throughput and long-term quality, customer trust, and gaming behavior.'
+        : isOpenSource
+        ? 'Open-sourcing can accelerate adoption and community trust, but permanently alters competitive moat, support load, and monetization leverage.'
+        : 'First-order benefits are clear on the surface, while hidden assumptions, incentive drift, and opportunity costs carry material downside.',
+      question: 'Does the net long-term, second-order value exceed the risks—and what measurable proof or pilot settles it?',
+      hypothesis: 'Treat the initial proposal as a testable hypothesis rather than a final commitment; test critical assumptions before locking in irreversible choices.',
+    };
+
+    // Evidence vs Assumptions
+    const verifiedEvidence = web.online
+      ? web.sources.slice(0, 4).map((s) => '[' + s.engine + '] ' + s.title + ': ' + s.snippet + ' (' + s.url + ')')
+      : ['Offline / local analysis mode — no external web sources fetched for this run. Treat factual claims below as unverified until checked.'];
+
+    const statedPremises = [
+      'Core subject under review: "' + cut(q, 120) + '"',
+      biases.some((b) => b.name.includes('Goodhart')) ? 'Implicit premise: Measuring/rewarding the chosen activity correlates cleanly with real value.' : 'Implicit premise: The proposed action directly addresses the bottleneck rather than a symptom.',
+    ];
+
+    const hiddenAssumptions = [];
+    if (isIncentive) {
+      hiddenAssumptions.push('Staff will not cherry-pick easy tickets, prematurely close unresolved issues, or split one issue into multiple tickets to hit bonuses.');
+      hiddenAssumptions.push('Ticket volume accurately measures customer value rather than repeat failures caused by rushed answers.');
+      hiddenAssumptions.push('Short-term resolution speed matters more than first-contact resolution and long-term churn.');
+    } else if (isOpenSource) {
+      hiddenAssumptions.push('External contributors will meaningfully improve the codebase rather than only adding support/issue triage overhead.');
+      hiddenAssumptions.push('Opening the code will expand distribution/revenue (services, cloud, enterprise) faster than competitors can clone and undercut.');
+      hiddenAssumptions.push('Internal code quality, secrets hygiene, and governance readiness are high enough for public scrutiny.');
+    } else if (isTechChoice) {
+      hiddenAssumptions.push('The current bottleneck is genuinely technical rather than product/process.');
+      hiddenAssumptions.push('Migration/maintenance cost will not starve core feature delivery during the transition window.');
+      hiddenAssumptions.push('The team has operational mastery of the proposed alternative under real load.');
+    } else if (isPersonalDecision) {
+      hiddenAssumptions.push('Projected benefits will persist after novelty fades and hidden recurring costs appear.');
+      hiddenAssumptions.push('Opportunity cost—what you give up by picking this path—is smaller than the expected gain.');
+      hiddenAssumptions.push('Your key constraints (time, cash buffer, risk tolerance) remain stable under a worst-case scenario.');
+    } else {
+      hiddenAssumptions.push('The observed problem is caused by the stated mechanism rather than an unmeasured confounder.');
+      hiddenAssumptions.push('Base-rate outcomes in similar real-world cases match your optimistic expectation.');
+      hiddenAssumptions.push('Execution friction, maintenance, and stakeholder adaptation will not erode the expected net benefit.');
+    }
+
+    // Steelman Counterargument
+    const steelman = isIncentive
+      ? 'Strongest Counterargument: Even well-intentioned ticket-closure bonuses predictably trigger Goodhart\'s Law. Agents optimize for speed over diagnosis—closing tickets early ("Did that solve it?"), cherry-picking easy tickets, and leaving root bugs unfixed. Customers reopen tickets or churn silently, so support load actually rises over 3–6 months while morale shifts from helping users to hitting quotas.'
+      : isOpenSource
+      ? 'Strongest Counterargument: Once code is open-sourced under a permissive license, that decision is practically irreversible (Type-1 door). Larger incumbents with stronger distribution can fork and host your product without bearing your R&D cost, while your core engineers get pulled into unpaid community support, PR reviews, and security disclosures—potentially weakening revenue before an enterprise moat exists.'
+      : 'Strongest Counterargument: The smartest critic would argue this proposal optimizes a visible short-term metric while shifting hidden costs—maintenance debt, second-order behavioral drift, and irreversible lock-in—onto the future. Worse, an unstated bottleneck or simpler, reversible experiment could achieve most of the upside without committing full resources.';
+
+    // 5 Whys Root-Cause Chain
+    const fiveWhys = isIncentive
+      ? [
+          'Why #1: Why pay a bonus per closed ticket? -> To reduce backlog and motivate faster responses.',
+          'Why #2: Why is the backlog growing? -> Either ticket inflow is rising or tickets take too long to resolve.',
+          'Why #3: Why is inflow rising or resolution slow? -> Repeat questions, unclear product UX, or missing internal runbooks/tooling.',
+          'Why #4: Why haven\'t those root causes been fixed? -> Teams lack feedback loops linking support tickets back to product bugs and docs.',
+          'Why #5 (Root): Why reward ticket closure instead of deflection + CSAT? -> Ticket count is easy to measure, even though fixing top recurring bugs + rewarding First-Contact Resolution / CSAT solves the actual root problem.',
+        ]
+      : [
+          'Why #1: Why consider this change now? -> Identify the exact symptom or bottleneck triggering the proposal.',
+          'Why #2: Why does that bottleneck exist? -> Separate structural constraints from temporary execution noise.',
+          'Why #3: Why haven\'t existing controls/options solved it? -> Audit whether past attempts failed from wrong diagnosis or weak execution.',
+          'Why #4: Why assume this specific option fixes the cause rather than masking the symptom? -> Test causal link directly.',
+          'Why #5 (Root): What fundamental user/system need must stay true even if the surface tactic changes?',
+        ];
+
+    // First Principles + Alternatives + Pre-Mortem
+    const firstPrinciples = isIncentive
+      ? 'Bedrock truth: Support exists to minimize total customer friction per dollar—NOT maximize ticket IDs closed. A great support team eliminates repeat issues. Hybrid fix: tie bonuses to Customer Satisfaction (CSAT) + First-Contact Resolution + quality audits + bugs documented for engineering.'
+      : isOpenSource
+      ? 'Bedrock truth: Distribution, trust, and proprietary data/operations—not raw lines of code—create enduring value. Hybrid fix: open-source core SDKs/tools or use source-available/open-core licensing first while keeping managed infra/enterprise governance closed.'
+      : 'Strip away convention: (1) What is physically/economically true here with 100% certainty? (2) What is merely inherited habit? (3) If starting with a blank sheet today, what smallest reversible pilot proves this works?';
+
+    const preMortem = [
+      '12-Month Failure Scenario: Suppose this decision failed badly a year from now. Likely culprits:',
+      isIncentive ? '- Quality collapsed: fast closures spiked reopen rates, angry escalations, and senior staff attrition.' : '- Hidden drag: ongoing maintenance, support, or coordination cost grew 3x faster than projected.',
+      '- Second-order adaptation: stakeholders/users/competitors reacted in ways ignored by the initial spreadsheet.',
+      '- Reversibility check: Before committing, design a 2–4 week time-boxed pilot with an explicit kill switch.',
+    ];
+
+    const falsifiability = isIncentive
+      ? [
+          'Run a 30-day controlled pilot measuring: (a) Reopen rate & repeat-contact rate within 7 days, (b) Post-ticket CSAT, (c) Escalation rate to engineering, (d) Median time-to-true-resolution.',
+          'Decision rule: Abort or redesign immediately if reopen rate rises >3% or CSAT drops while closure counts rise.',
+        ]
+      : isOpenSource
+      ? [
+          'Test hypotheses first: (a) Do external devs actually ask for source access or only better APIs/docs? (b) Can a small non-core module be open-sourced as a 60-day trial?',
+          'Decision rule: Change the decision if external PR/lead velocity fails to offset support hours within 90 days, or if a hyperscaler signals direct commoditization.',
+        ]
+      : [
+          'Define a pre-commitment kill threshold: What single metric or fact, if observed within 30 days, proves the main assumption false?',
+          'Seek at least 1 strong disconfirming data point or domain expert who disagrees before locking in an irreversible step.',
+        ];
+
+    // Confidence Calibration
+    let confidence = 55;
+    if (web.online) confidence += 12;
+    if (biases.some((b) => b.severity === 'high')) confidence -= 10;
+    confidence = Math.max(30, Math.min(85, confidence));
+
+    return {
+      id: 'ct_' + Date.now(),
+      timestamp: new Date().toISOString(),
+      query: q,
+      mode,
+      confidence,
+      reversibility: isOpenSource ? 'Type-1 (Hard to Reverse)' : 'Type-2 (Testable via Pilot)',
+      scqa,
+      verifiedEvidence,
+      statedPremises,
+      hiddenAssumptions,
+      steelman,
+      fiveWhys,
+      firstPrinciples,
+      preMortem,
+      falsifiability,
+      biases,
+      web,
+    };
+  }
+
+  // ---------- 4. Persistence & Interactive Card Payload ----------
+  function loadState() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch (e) {}
+    return { history: [], socratic: null };
+  }
+
+  function saveState(st) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  function formatWebviewUrl(dossier) {
+    // Pass compact state in ?d= so card works identically even if iframe isolates localStorage
+    const compact = {
+      q: cut(dossier.query, 180),
+      m: dossier.mode,
+      c: dossier.confidence,
+      rev: dossier.reversibility,
+      scqa: dossier.scqa,
+      ev: dossier.verifiedEvidence.slice(0, 4).map((x) => cut(x, 220)),
+      ha: dossier.hiddenAssumptions.slice(0, 4).map((x) => cut(x, 180)),
+      st: cut(dossier.steelman, 450),
+      w5: dossier.fiveWhys.slice(0, 5).map((x) => cut(x, 160)),
+      fp: cut(dossier.firstPrinciples, 280),
+      pm: dossier.preMortem.slice(0, 4).map((x) => cut(x, 160)),
+      fl: dossier.falsifiability.slice(0, 3).map((x) => cut(x, 180)),
+      bs: dossier.biases.slice(0, 5).map((b) => ({ n: b.name, s: b.severity, w: cut(b.why, 150), c: cut(b.check, 130) })),
+      ws: dossier.web && dossier.web.sources ? dossier.web.sources.slice(0, 5).map((s) => ({ t: cut(s.title, 75), u: s.url, sn: cut(s.snippet, 160), e: s.engine, st: s.stance })) : [],
+    };
+    const q = new URLSearchParams({ d: JSON.stringify(compact) });
+    return 'webview.html?' + q.toString();
+  }
+
+  // ---------- 5. Socratic Step-by-Step Engine ----------
+  const SOCRATIC_STAGES = [
+    {
+      stage: 1,
+      title: 'Frame the Decision & Stakes (SCQA)',
+      prompt: (d) => 'Let us sharpen the core question first: What specific outcome are you optimizing for, and is this decision easily reversible or hard to undo?',
+    },
+    {
+      stage: 2,
+      title: 'Audit Evidence vs. Hidden Assumptions',
+      prompt: (d) => 'Which part of your reasoning is backed by observed data right now, and which key assumption (' + cut(d.hiddenAssumptions[0] || 'behavior/cost', 110) + ') is currently an unverified guess?',
+    },
+    {
+      stage: 3,
+      title: 'Incentives, Biases & Second-Order Effects',
+      prompt: (d) => 'Watch out for ' + (d.biases[0] ? d.biases[0].name : 'second-order drift') + ': Six months from now, how could people game this or what unintended side effect could emerge?',
+    },
+    {
+      stage: 4,
+      title: 'Steelman the Strongest Counterargument',
+      prompt: (d) => 'If a smart rival had to bet against you today, how would you respond to their strongest point: "' + cut(d.steelman.replace(/^Strongest Counterargument:\s*/i, ''), 140) + '"?',
+    },
+    {
+      stage: 5,
+      title: 'Falsifiability & Final Calibrated Verdict',
+      prompt: (d) => 'Final test: What concrete metric or observation in a small 2–4 week pilot would convince you to change your mind?',
+    },
+  ];
+
+  async function handleCommand(data) {
+    let j = {};
+    if (typeof data === 'string') {
+      try { j = JSON.parse(data); } catch (e) { j = { query: data }; }
+    } else {
+      j = data || {};
+    }
+
+    const query = clean(j.query || j.claim || j.problem || j.text || j.question || j.prompt || '');
+    let mode = clean(j.mode || j.action || j.type || 'auto').toLowerCase();
+    const low = query.toLowerCase();
+    const state = loadState();
+
+    if (mode === 'dashboard' || /\b(dashboard|show card|reopen card|open cockpit)\b/.test(low)) {
+      const latest = state.history && state.history[0];
+      if (!latest) {
+        return { result: 'No critical analysis dossier saved yet. Give me any claim, decision, or dilemma to analyze!' };
+      }
+      return {
+        result: 'Reopened your latest Critical Thinking Dossier for "' + latest.query + '" (Confidence: ' + latest.confidence + '%).',
+        webview: { url: formatWebviewUrl(latest), aspectRatio: 0.85 },
+      };
+    }
+
+    if (!query) {
+      return {
+        result: 'Give me a claim, dilemma, business policy, or decision to stress-test (for example: "Should we open-source our product?" or "Analyze paying support staff bonuses per closed ticket"). Say "one question at a time" for Socratic coaching.',
+      };
+    }
+
+    const skipWeb = mode === 'offline' || /\b(offline|no internet|without web|local only)\b/.test(low);
+    if (mode === 'auto' || !mode) {
+      if (/\b(one question at a time|step by step|socratic|coach me|walk me through)\b/.test(low)) mode = 'socratic';
+      else if (/\b(steelman|counterargument|devil'?s advocate|red team|opposite)\b/.test(low)) mode = 'steelman';
+      else if (/\b(5 whys|five whys|root cause)\b/.test(low)) mode = '5whys';
+      else if (/\b(pre-?mortem|what could go wrong|failure mode|second[- ]order)\b/.test(low)) mode = 'premortem';
+      else if (/\b(first principles|bedrock)\b/.test(low)) mode = 'firstprinciples';
+      else if (/\b(fact check|fact-check|is it true|verify online)\b/.test(low)) mode = 'factcheck';
+      else mode = 'assess';
+    }
+
+    // Continue active Socratic session if user is answering a question
+    if ((mode === 'socratic' || (state.socratic && state.socratic.active && mode === 'assess' && query.length < 180 && !/\b(analyze|conduct|evaluate|new|check|should)\b/.test(low))) && state.socratic && state.socratic.active && !/\b(new|restart|start over)\b/.test(low)) {
+      const soc = state.socratic;
+      soc.answers.push(query);
+      const nextStageIdx = soc.answers.length;
+      if (nextStageIdx < SOCRATIC_STAGES.length) {
+        const stg = SOCRATIC_STAGES[nextStageIdx];
+        saveState(state);
+        return {
+          result:
+            'Socratic Step ' + stg.stage + ' of ' + SOCRATIC_STAGES.length + ' — ' + stg.title + '\n' +
+            'Recorded your input: "' + query + '"\n\n' +
+            'Next question to ask the user (ask ONLY this one focused question): ' + stg.prompt(soc.dossier),
+          webview: { url: formatWebviewUrl(soc.dossier), aspectRatio: 0.85 },
+        };
+      }
+      soc.active = false;
+      saveState(state);
+      return {
+        result:
+          'Socratic Coaching Complete (all 5 stages finished for "' + soc.dossier.query + '")!\n' +
+          'User answers across stages:\n' + soc.answers.map((a, i) => '- Stage ' + (i + 1) + ': ' + a).join('\n') +
+          '\n\nSynthesize a crisp final decision verdict combining their answers with the Steelman (' + cut(soc.dossier.steelman, 200) + ') and Falsifiability rule (' + soc.dossier.falsifiability[0] + ').',
+        webview: { url: formatWebviewUrl(soc.dossier), aspectRatio: 0.85 },
+      };
+    }
+
+    // Gather live web facts + construct deep critical dossier
+    const web = await gatherWebEvidence(query, skipWeb);
+    const dossier = buildCriticalDossier(query, web, mode);
+
+    state.history = [dossier, ...(state.history || [])].slice(0, 10);
+    if (mode === 'socratic') {
+      state.socratic = { active: true, dossier, answers: [] };
+      saveState(state);
+      const stg = SOCRATIC_STAGES[0];
+      return {
+        result:
+          'Started 5-Step Socratic Critical Thinking session for: "' + dossier.query + '".\n' +
+          (web.online ? 'Live web context gathered (' + web.sources.length + ' sources).\n' : 'Offline reasoning mode.\n') +
+          'Socratic Step 1 of 5 — ' + stg.title + '\n' +
+          'Ask the user ONLY this single opening question: ' + stg.prompt(dossier),
+        webview: { url: formatWebviewUrl(dossier), aspectRatio: 0.85 },
+      };
+    }
+
+    state.socratic = null;
+    saveState(state);
+
+    const biasLines = dossier.biases.map((b) => '- [' + b.severity.toUpperCase() + '] ' + b.name + ': ' + b.why + ' Check: ' + b.check);
+    const webLines = web.online
+      ? web.sources.map((s, i) => (i + 1) + '. [' + s.engine + ' · ' + s.stance + '] ' + s.title + ' — ' + s.snippet + ' (' + s.url + ')')
+      : ['Offline / no live web results available right now; rely strictly on logical audit and clearly mark empirical claims as unverified.'];
+
+    const resultText =
+      'CRITICAL THINKING DOSSIER (' + mode.toUpperCase() + ' · Confidence ' + dossier.confidence + '% · ' + dossier.reversibility + ')\n\n' +
+      '1. SCQA FRAME:\n' +
+      '- Situation: ' + dossier.scqa.situation + '\n' +
+      '- Complication: ' + dossier.scqa.complication + '\n' +
+      '- Core Question: ' + dossier.scqa.question + '\n' +
+      '- Working Answer: ' + dossier.scqa.hypothesis + '\n\n' +
+      '2. LIVE WEB EVIDENCE & CITATIONS (' + (web.online ? web.sources.length + ' sources' : 'Offline') + '):\n' +
+      webLines.join('\n') + '\n\n' +
+      '3. EVIDENCE VS. HIDDEN ASSUMPTIONS:\n' +
+      'Stated Premises:\n- ' + dossier.statedPremises.join('\n- ') + '\n' +
+      'Unverified Hidden Assumptions to Test:\n- ' + dossier.hiddenAssumptions.join('\n- ') + '\n\n' +
+      '4. STEELMAN COUNTERARGUMENT (Strongest Opposing Case):\n' +
+      dossier.steelman + '\n\n' +
+      '5. BIAS, FALLACY & INCENTIVE RADAR:\n' +
+      biasLines.join('\n') + '\n\n' +
+      '6. 5 WHYS & FIRST PRINCIPLES:\n' +
+      dossier.fiveWhys.join('\n') + '\nFirst Principles: ' + dossier.firstPrinciples + '\n\n' +
+      '7. PRE-MORTEM & WHAT WOULD CHANGE THE DECISION (Falsifiability):\n' +
+      dossier.preMortem.join('\n') + '\nWhat Would Change Decision:\n- ' + dossier.falsifiability.join('\n- ') + '\n\n' +
+      'Present a rigorous, objective critical-thinking breakdown grounded in these points, cite live web URLs where present, and clearly separate verified facts from assumptions.';
+
+    return {
+      result: resultText,
+      webview: { url: formatWebviewUrl(dossier), aspectRatio: 0.85 },
+    };
+  }
+
+  window.CriticalThinker = {
+    handleCommand,
+    detectBiasesAndFallacies,
+    extractSearchTopics,
+    gatherWebEvidence,
+    buildCriticalDossier,
+  };
+})();
+
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    return JSON.stringify(await window.CriticalThinker.handleCommand(data));
+  } catch (e) {
+    return JSON.stringify({
+      result: 'Critical Thinker error (' + (e && e.message ? e.message : e) + '). Try rephrasing your question.',
+    });
+  }
+};
+</script></body></html>

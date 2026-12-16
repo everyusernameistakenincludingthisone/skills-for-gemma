@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Critical Thinker — Decision &amp; Fact Audit</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --card: #182132;
+      --border: #26334a;
+      --text: #e6edf3;
+      --muted: #93a1b5;
+      --accent: #38bdf8;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hdr {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .hdr-left { min-width: 0; flex: 1; }
+    .eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 2px;
+    }
+    .query-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin: 0;
+      word-break: break-word;
+    }
+    .meta-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 5px;
+    }
+    .tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+    }
+    .tag.online { color: #6ee7b7; border-color: #065f46; background: #064e3b; }
+    .tag.offline { color: #fcd34d; border-color: #78350f; background: #451a03; }
+    .tag.type1 { color: #fda4af; border-color: #881337; background: #4c0519; }
+    .conf-box {
+      text-align: right;
+      flex-shrink: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      min-width: 78px;
+    }
+    .conf-num {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--accent);
+    }
+    .conf-lbl { font-size: 9px; text-transform: uppercase; color: var(--muted); }
+    .meter {
+      height: 5px;
+      border-radius: 999px;
+      background: #1c2434;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .meter-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--rose), var(--amber), var(--emerald));
+      transition: width 0.25s ease;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+    .tab {
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 3px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .tab.active {
+      background: #1e2d45;
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 220px;
+    }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .box-title {
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .box-title.warn { color: var(--amber); }
+    .box-title.danger { color: var(--rose); }
+    .box-title.ok { color: var(--emerald); }
+    .scqa-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .scqa-item strong { color: var(--text); font-size: 11.5px; }
+    .scqa-item span { display: block; color: var(--muted); font-size: 12px; }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #141c2b;
+      cursor: pointer;
+      margin-top: 5px;
+    }
+    .check-item:hover { border-color: var(--accent); }
+    .check-item input { margin-top: 2px; accent-color: var(--emerald); }
+    .check-item.verified span { color: #6ee7b7; text-decoration: line-through; opacity: 0.82; }
+    .src-item {
+      border-left: 3px solid var(--accent);
+      padding: 5px 8px;
+      background: #141c2b;
+      border-radius: 0 6px 6px 0;
+      margin-top: 6px;
+    }
+    .src-item.counter { border-left-color: var(--rose); }
+    .src-item a { color: #7dd3fc; font-weight: 700; text-decoration: none; font-size: 12px; }
+    .src-item a:hover { text-decoration: underline; }
+    .src-meta { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+    .src-snip { font-size: 11.5px; color: #cbd5e1; }
+    .why-step {
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+      padding: 6px 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .why-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #1e2d45;
+      color: var(--accent);
+      font-weight: 800;
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .bias-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .bias-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px; }
+    .sev { font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 999px; text-transform: uppercase; }
+    .sev.high { background: #4c0519; color: #fda4af; border: 1px solid #9f1239; }
+    .sev.medium { background: #451a03; color: #fcd34d; border: 1px solid #92400e; }
+    .sev.low { background: #064e3b; color: #6ee7b7; border: 1px solid #065f46; }
+    .footer {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .btn {
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn:hover { background: var(--card); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="hdr">
+      <div class="hdr-left">
+        <div class="eyebrow">Critical Thinker · Structured &amp; Fact-Checked Audit</div>
+        <p class="query-title" id="qTitle">Ready for analysis</p>
+        <div class="meta-row" id="metaRow"></div>
+      </div>
+      <div class="conf-box">
+        <div class="conf-num" id="confNum">55%</div>
+        <div class="conf-lbl">Confidence</div>
+      </div>
+    </div>
+
+    <div class="meter"><div class="meter-fill" id="confFill" style="width:55%"></div></div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="overview" type="button">SCQA</button>
+      <button class="tab" data-tab="evidence" type="button">Evidence</button>
+      <button class="tab" data-tab="steelman" type="button">Steelman</button>
+      <button class="tab" data-tab="whys" type="button">5 Whys</button>
+      <button class="tab" data-tab="biases" type="button">Biases</button>
+    </div>
+
+    <div class="panel" id="panelBody"></div>
+
+    <div class="footer">
+      <button class="btn" id="btnResetChecks" type="button">Reset Assumption Checks</button>
+      <button class="btn" id="btnCopy" type="button">Copy Dossier</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const STORAGE_KEY = 'gemma_critical_v1';
+    let dossier = null;
+    let activeTab = 'overview';
+    let checkedAssumptions = {};
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function loadDossier() {
+      const qp = new URLSearchParams(window.location.search);
+      const rawD = qp.get('d');
+      if (rawD) {
+        try { dossier = JSON.parse(rawD); } catch (e) {}
+      }
+      if (!dossier) {
+        try {
+          const st = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+          if (st.history && st.history[0]) {
+            const h = st.history[0];
+            dossier = {
+              q: h.query, m: h.mode, c: h.confidence, rev: h.reversibility,
+              scqa: h.scqa, ev: h.verifiedEvidence, ha: h.hiddenAssumptions,
+              st: h.steelman, w5: h.fiveWhys, fp: h.firstPrinciples,
+              pm: h.preMortem, fl: h.falsifiability,
+              bs: (h.biases || []).map((b) => ({ n: b.name, s: b.severity, w: b.why, c: b.check })),
+              ws: (h.web && h.web.sources ? h.web.sources : []).map((s) => ({ t: s.title, u: s.url, sn: s.snippet, e: s.engine, st: s.stance })),
+            };
+          }
+        } catch (e) {}
+      }
+      if (!dossier) {
+        dossier = {
+          q: 'Ask Critical Thinker to analyze any claim, decision, or strategy.',
+          m: 'assess', c: 50, rev: 'Type-2 (Pilot First)',
+          scqa: { situation: 'No analysis loaded yet.', complication: 'Waiting for a question or claim.', question: 'What should we examine?', hypothesis: 'Test assumptions against evidence.' },
+          ev: ['Offline placeholder'], ha: ['Define key assumptions'], st: 'Strongest opposing view will appear here.',
+          w5: ['Why #1: Define symptom'], fp: 'Strip down to bedrock constraints.', pm: ['Identify 12-month failure modes'],
+          fl: ['Define a 30-day falsification metric'], bs: [], ws: [],
+        };
+      }
+    }
+
+    function currentConfidence() {
+      const base = Number(dossier.c || 50);
+      const total = (dossier.ha || []).length || 1;
+      const done = Object.values(checkedAssumptions).filter(Boolean).length;
+      return Math.max(15, Math.min(95, Math.round(base + (done / total) * 20)));
+    }
+
+    function renderHeader() {
+      document.getElementById('qTitle').textContent = dossier.q || '';
+      const conf = currentConfidence();
+      document.getElementById('confNum').textContent = conf + '%';
+      document.getElementById('confFill').style.width = conf + '%';
+
+      const wsCount = (dossier.ws || []).length;
+      const isType1 = String(dossier.rev || '').includes('Type-1');
+      document.getElementById('metaRow').innerHTML =
+        '<span class="tag ' + (wsCount ? 'online' : 'offline') + '">' + (wsCount ? wsCount + ' Live Web Sources' : 'Offline Logic Mode') + '</span>' +
+        '<span class="tag ' + (isType1 ? 'type1' : '') + '">' + esc(dossier.rev || 'Pilot Testable') + '</span>' +
+        '<span class="tag">' + esc(String(dossier.m || 'assess').toUpperCase()) + '</span>';
+    }
+
+    function renderPanel() {
+      const body = document.getElementById('panelBody');
+      if (activeTab === 'overview') {
+        const s = dossier.scqa || {};
+        body.innerHTML =
+          '<div class="box">' +
+            '<div class="box-title">SCQA Framing</div>' +
+            '<div class="scqa-grid">' +
+              '<div class="scqa-item"><strong>Situation</strong><span>' + esc(s.situation) + '</span></div>' +
+              '<div class="scqa-item"><strong>Complication</strong><span>' + esc(s.complication) + '</span></div>' +
+              '<div class="scqa-item"><strong>Key Question</strong><span>' + esc(s.question) + '</span></div>' +
+              '<div class="scqa-item"><strong>Working Hypothesis</strong><span>' + esc(s.hypothesis) + '</span></div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="box">' +
+            '<div class="box-title ok">What Would Change This Decision?</div>' +
+            (dossier.fl || []).map((x) => '<div style="margin-top:4px;color:#cbd5e1">• ' + esc(x) + '</div>').join('') +
+          '</div>';
+      } else if (activeTab === 'evidence') {
+        const ws = dossier.ws || [];
+        const ha = dossier.ha || [];
+        body.innerHTML =
+          '<div class="box">' +
+            '<div class="box-title">Live Web Evidence (' + ws.length + ' Sources)</div>' +
+            (ws.length
+              ? ws.map((s) =>
+                  '<div class="src-item ' + (s.st === 'counter' ? 'counter' : '') + '">' +
+                    '<div class="src-meta">' + esc(s.e) + ' · ' + (s.st === 'counter' ? 'Counter-evidence / Risk' : 'Supporting / Context') + '</div>' +
+                    '<a href="' + esc(s.u) + '" target="_blank" rel="noopener noreferrer">' + esc(s.t) + '</a>' +
+                    '<div class="src-snip">' + esc(s.sn) + '</div>' +
+                  '</div>'
+                ).join('')
+              : '<div style="color:var(--muted)">No live web sources fetched (offline or local mode). Verify empirical claims before committing.</div>') +
+          '</div>' +
+          '<div class="box">' +
+            '<div class="box-title warn">Hidden Assumptions (Tap to Mark Verified)</div>' +
+            ha.map((a, idx) =>
+              '<label class="check-item ' + (checkedAssumptions[idx] ? 'verified' : '') + '">' +
+                '<input type="checkbox" data-idx="' + idx + '" ' + (checkedAssumptions[idx] ? 'checked' : '') + ' />' +
+                '<span>' + esc(a) + '</span>' +
+              '</label>'
+            ).join('') +
+          '</div>';
+
+        body.querySelectorAll('input[data-idx]').forEach((cb) => {
+          cb.addEventListener('change', () => {
+            checkedAssumptions[cb.getAttribute('data-idx')] = cb.checked;
+            renderHeader();
+            renderPanel();
+          });
+        });
+      } else if (activeTab === 'steelman') {
+        body.innerHTML =
+          '<div class="box">' +
+            '<div class="box-title danger">Steelman Counterargument</div>' +
+            '<div style="color:#e2e8f0">' + esc(dossier.st) + '</div>' +
+          '</div>' +
+          '<div class="box">' +
+            '<div class="box-title warn">12-Month Pre-Mortem</div>' +
+            (dossier.pm || []).map((p) => '<div style="margin-top:3px;color:#cbd5e1">' + esc(p) + '</div>').join('') +
+          '</div>' +
+          '<div class="box">' +
+            '<div class="box-title">First Principles Reset</div>' +
+            '<div style="color:#cbd5e1">' + esc(dossier.fp) + '</div>' +
+          '</div>';
+      } else if (activeTab === 'whys') {
+        body.innerHTML = (dossier.w5 || []).map((w, i) =>
+          '<div class="why-step">' +
+            '<span class="why-num">' + (i + 1) + '</span>' +
+            '<div>' + esc(w) + '</div>' +
+          '</div>'
+        ).join('');
+      } else if (activeTab === 'biases') {
+        const bs = dossier.bs || [];
+        body.innerHTML = bs.map((b) =>
+          '<div class="bias-card">' +
+            '<div class="bias-top">' +
+              '<strong>' + esc(b.n) + '</strong>' +
+              '<span class="sev ' + esc(b.s) + '">' + esc(b.s) + '</span>' +
+            '</div>' +
+            '<div style="color:var(--muted);font-size:12px">' + esc(b.w) + '</div>' +
+            '<div style="color:#7dd3fc;font-size:11.5px;margin-top:4px">Diagnostic: ' + esc(b.c) + '</div>' +
+          '</div>'
+        ).join('');
+      }
+    }
+
+    document.getElementById('tabs').addEventListener('click', (e) => {
+      const tab = e.target.getAttribute('data-tab');
+      if (!tab) return;
+      activeTab = tab;
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.getAttribute('data-tab') === tab));
+      renderPanel();
+    });
+
+    document.getElementById('btnResetChecks').addEventListener('click', () => {
+      checkedAssumptions = {};
+      renderHeader();
+      renderPanel();
+    });
+
+    document.getElementById('btnCopy').addEventListener('click', () => {
+      const md =
+        '# Critical Thinking Dossier\n' +
+        '**Subject:** ' + dossier.q + '\n' +
+        '**Confidence:** ' + currentConfidence() + '% (' + dossier.rev + ')\n\n' +
+        '## SCQA\n- Situation: ' + dossier.scqa.situation + '\n- Complication: ' + dossier.scqa.complication + '\n- Question: ' + dossier.scqa.question + '\n- Working Answer: ' + dossier.scqa.hypothesis + '\n\n' +
+        '## Steelman Counterargument\n' + dossier.st + '\n\n' +
+        '## Hidden Assumptions\n' + (dossier.ha || []).map((a) => '- ' + a).join('\n') + '\n\n' +
+        '## 5 Whys\n' + (dossier.w5 || []).map((w) => '- ' + w).join('\n') + '\n\n' +
+        '## Falsifiability\n' + (dossier.fl || []).map((f) => '- ' + f).join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(md);
+      const b = document.getElementById('btnCopy');
+      b.textContent = 'Copied!';
+      setTimeout(() => { b.textContent = 'Copy Dossier'; }, 1400);
+    });
+
+    loadDossier();
+    renderHeader();
+    renderPanel();
+  })();
+  </script>
+</body>
+</html>
