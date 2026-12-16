@@ -18,3 +18,7 @@ Use this skill when the user gives a URL or website name and wants you to open, 
 3. Summarize or answer from the result in 2 to 5 sentences. Do not add facts that are not in the result.
 4. If the result says COULD NOT OPEN THE PAGE, tell the user and suggest web-search instead.
 5. Never say you cannot open websites after the tool has returned content.
+
+## Important
+- Call the tool only ONCE per user request. Never call it again, never retry, never repeat your own plan.
+- After the tool result arrives, write the final answer immediately.

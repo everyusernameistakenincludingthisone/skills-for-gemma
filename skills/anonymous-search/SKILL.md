@@ -17,3 +17,7 @@ Use this skill ONLY when the user asks for an anonymous, private, incognito or u
 3. Answer the user in 2 to 5 sentences using ONLY the tool result. Add the source URL at the end.
 4. If the result says SEARCH FAILED, say the search failed and offer to try again. Never make up an answer.
 5. Never refuse after the tool has returned results. The results are the answer.
+
+## Important
+- Call the tool only ONCE per user request. Never call it again, never retry, never repeat your own plan.
+- After the tool result arrives, write the final answer immediately.

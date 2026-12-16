@@ -182,21 +182,22 @@
   async function search(query, engineKeys, opts) {
     opts = opts || {};
     const q = cleanQuery(query);
-    let results = []; let used = '';
+    let results = []; let used = ''; const errs = [];
     for (const k of engineKeys) {
       const e = ENGINES[k];
       try {
         const html = await viaProxy(e.url(q), 500);
         const r = e.parse(html);
         if (r.length) { results = r; used = e.name; break; }
-      } catch (err) { /* try next engine */ }
+        errs.push(e.name + ': no results parsed');
+      } catch (err) { errs.push(e.name + ': ' + (err && err.message ? err.message : err)); }
     }
     if (!results.length && !opts.noFallback) {
       try { results = await ddgInstant(q); if (results.length) used = 'DuckDuckGo Instant Answer'; } catch (e) {}
       if (!results.length) { try { results = await wikiSearch(q); if (results.length) used = 'Wikipedia'; } catch (e) {} }
     }
     if (!results.length) {
-      return 'SEARCH FAILED for "' + q + '". No search engine responded. Tell the user the search failed and suggest trying again in a moment or with different words. Do not invent an answer.';
+      return 'SEARCH FAILED for "' + q + '". STOP. Do NOT call any tool again. Reply with one short sentence: the web search failed, please try again later. Do not invent an answer.\n(debug: ' + cut(errs.join(' | '), 300) + ')';
     }
     results = results.slice(0, 5);
 
@@ -211,7 +212,7 @@
     const lines = results.map((r, i) => (i + 1) + '. ' + cut(r.title, 90) + ' — ' + cut(r.snippet, MAX_SNIPPET) + ' [' + r.url + ']');
     return 'WEB RESULTS for "' + q + '" (via ' + used + (opts.anon ? ', anonymous' : '') + '):\n' + lines.join('\n') +
       (excerpt ? '\n' + excerpt : '') +
-      '\n\nINSTRUCTIONS: These results ARE the answer source. Answer the user now using them, in 2-5 sentences, and mention the source URL. Never say you cannot browse the internet.';
+      '\n\nINSTRUCTIONS: These results ARE the answer source. Answer the user now using them, in 2-5 sentences, and mention the source URL. Do NOT call any tool again. Never say you cannot browse the internet.';
   }
 
   function parseData(data) {
@@ -231,7 +232,7 @@ window['ai_edge_gallery_get_result'] = async (data) => {
     const text = await C.search(q, ['ddg', 'bing', 'mojeek'], {});
     return JSON.stringify({ result: text });
   } catch (e) {
-    return JSON.stringify({ result: 'SEARCH FAILED (' + (e && e.message ? e.message : e) + '). Tell the user the search failed; do not invent an answer.' });
+    return JSON.stringify({ result: 'SEARCH FAILED (' + (e && e.message ? e.message : e) + '). STOP. Do NOT call any tool again. Tell the user in one sentence that the search failed. Do not invent an answer.' });
   }
 };
 </script></body></html>
