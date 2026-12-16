@@ -8,6 +8,7 @@ Free, zero-API-key agent skills engineered specifically for **Gemma 2B** (and co
 |---|---|---|---|
 | **omni-web** | Online (Free, No API Key) | `skills/omni-web` | Web search, automatic anonymous search, full webpage scraping, link extraction, Wayback archives, live weather, crypto prices, currency conversion, dictionary, DNS lookup, country profiles, GitHub repos, npm packages, StackOverflow Q&A, CrossRef papers, and Open Library books. |
 | **second-brain** | 100% Offline | `skills/second-brain` | Lightweight-on-model, heavy-in-code Second Brain: PARA atomic notes, synaptic spreading-activation recall, auto-extracted focus tasks, daily habit & streak tracker, SM-2 spaced-repetition flashcards, contradiction detection, goal alignment, self-evolving user rules, deep decision matrix, daily cognitive briefings, PII-safe backups, and an interactive clickable Knowledge Graph cockpit. |
+| **grandmaster-chess** | 100% Offline | `skills/grandmaster-chess` | High-stakes "win or be deleted" survival chess engine with full FIDE rules, opening theory book, iterative-deepening Negamax alpha-beta search + quiescence + PeSTO evaluation, SAN/UCI parsing, and an interactive touch-to-play board card with live evaluation bar. |
 
 ## Install in Google AI Edge Gallery
 
@@ -18,6 +19,7 @@ Free, zero-API-key agent skills engineered specifically for **Gemma 2B** (and co
 ```text
 https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/omni-web
 https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/second-brain
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/grandmaster-chess
 ```
 
 4. Switch the skills on and prompt naturally—no API keys or accounts required.
@@ -40,6 +42,11 @@ https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/s
 - `"Correction: always give step-by-step checklists"`
 - `"Give me my daily briefing"` · `"Show dashboard"` · `"Export backup"`
 
+### Grandmaster Chess (`skills/grandmaster-chess`)
+- `"Play chess"` · `"New chess game"` · `"Play as black"`
+- `"e4"` · `"Nf3"` · `"O-O"` · `"e2e4"`
+- `"Show board"` · `"Hint"` · `"Resign"`
+
 ## Repository Layout
 
 ```text
@@ -51,6 +58,10 @@ skills/
     SKILL.md
     scripts/index.html
   second-brain/
+    SKILL.md
+    scripts/index.html
+    assets/webview.html
+  grandmaster-chess/
     SKILL.md
     scripts/index.html
     assets/webview.html
