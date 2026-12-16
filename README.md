@@ -27,18 +27,18 @@ The link must point to the skill folder, not to the SKILL.md file itself. To che
 For skills that run JavaScript (all three skills above), the link cannot be a `raw.githubusercontent.com` link. Raw GitHub serves files as plain text, so the app cannot run the script. Host the repository with GitHub Pages and use the Pages link instead:
 
 ```
-https://YOUR_USERNAME.github.io/REPO_NAME/skills/web-search
-https://YOUR_USERNAME.github.io/REPO_NAME/skills/anonymous-search
-https://YOUR_USERNAME.github.io/REPO_NAME/skills/web-scrape
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/web-search
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/anonymous-search
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/web-scrape
 ```
 
 The raw link of the SKILL.md file works for text-only skills (skills that have only a SKILL.md and no scripts folder):
 
 ```
-https://raw.githubusercontent.com/YOUR_USERNAME/REPO_NAME/main/skills/SKILL_NAME/SKILL.md
+https://raw.githubusercontent.com/everyusernameistakenincludingthisone/skills-for-gemma/main/skills/SKILL_NAME/SKILL.md
 ```
 
-Replace YOUR_USERNAME and REPO_NAME with your own values. If the skill does not load, the skill folder name must match the `name` in its SKILL.md.
+Replace everyusernameistakenincludingthisone and skills-for-gemma with your own values. If the skill does not load, the skill folder name must match the `name` in its SKILL.md.
 
 ### Turning on GitHub Pages
 
@@ -74,7 +74,7 @@ skills/
 2. Edit `SKILL.md`. The description decides when the model uses the skill, so keep it short and include the trigger words.
 3. For a JavaScript skill, add `scripts/index.html` and define `window['ai_edge_gallery_get_result'] = async (data) => { ... }`. Return a JSON string such as `{"result": "text for the model"}`.
 4. Add a row to the Skills table above.
-5. Commit and push. The Pages link for the new skill is `https://YOUR_USERNAME.github.io/REPO_NAME/skills/your-skill-name`.
+5. Commit and push. The Pages link for the new skill is `https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/your-skill-name`.
 
 ## Notes on the search and scrape skills
 
