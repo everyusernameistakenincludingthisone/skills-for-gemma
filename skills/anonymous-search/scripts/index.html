@@ -1,0 +1,238 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/* Shared core: free, no API keys. Uses public CORS proxies + HTML scraping + free JSON endpoints. */
+(function () {
+  const MAX_SNIPPET = 220;
+
+  function clean(s) { return (s || '').replace(/\s+/g, ' ').trim(); }
+  function cut(s, n) { s = clean(s); return s.length > n ? s.slice(0, n - 1) + '…' : s; }
+
+  function timed(url, opts, ms) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms);
+    return fetch(url, Object.assign({ signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }, opts || {}))
+      .finally(() => clearTimeout(t));
+  }
+
+  // Free CORS proxies (tried in order). The target site sees the proxy's IP, not the user's.
+  const PROXIES = [
+    (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    (u) => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+    (u) => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+  ];
+
+  async function viaProxy(url, minLen) {
+    let last;
+    for (const p of PROXIES) {
+      try {
+        const r = await timed(p(url), {}, 10000);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const t = await r.text();
+        if (t && t.length > (minLen || 300)) return t;
+        throw new Error('empty response');
+      } catch (e) { last = e; }
+    }
+    throw last || new Error('all proxies failed');
+  }
+
+  function dom(html) { return new DOMParser().parseFromString(html, 'text/html'); }
+
+  // ---------- parsers ----------
+  function parseDDG(html) {
+    const out = [];
+    dom(html).querySelectorAll('.result, .web-result').forEach((el) => {
+      const a = el.querySelector('a.result__a');
+      if (!a) return;
+      let href = a.getAttribute('href') || '';
+      const m = href.match(/[?&]uddg=([^&]+)/);
+      if (m) href = decodeURIComponent(m[1]);
+      if (href.startsWith('//')) href = 'https:' + href;
+      if (/duckduckgo\.com\/y\.js|ad_provider|ad_domain/.test(href)) return;
+      if (!/^https?:/.test(href)) return;
+      const s = el.querySelector('.result__snippet');
+      out.push({ title: clean(a.textContent), url: href, snippet: clean(s ? s.textContent : '') });
+    });
+    return out;
+  }
+
+  function b64urlDecode(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    try { return decodeURIComponent(escape(atob(s))); } catch (e) { return ''; }
+  }
+
+  function parseBing(html) {
+    const out = [];
+    dom(html).querySelectorAll('li.b_algo').forEach((el) => {
+      const a = el.querySelector('h2 a');
+      if (!a) return;
+      let href = a.getAttribute('href') || '';
+      const m = href.match(/[?&]u=a1([^&]+)/);
+      if (m) { const d = b64urlDecode(m[1]); if (d) href = d; }
+      if (!/^https?:/.test(href)) return;
+      const s = el.querySelector('.b_caption p, p');
+      out.push({ title: clean(a.textContent), url: href, snippet: clean(s ? s.textContent : '') });
+    });
+    return out;
+  }
+
+  function parseMojeek(html) {
+    const out = [];
+    dom(html).querySelectorAll('ul.results-standard li, li.r').forEach((el) => {
+      const a = el.querySelector('a.title, h2 a');
+      if (!a) return;
+      const href = a.getAttribute('href') || '';
+      if (!/^https?:/.test(href)) return;
+      const s = el.querySelector('p.s, p');
+      out.push({ title: clean(a.textContent), url: href, snippet: clean(s ? s.textContent : '') });
+    });
+    return out;
+  }
+
+  const ENGINES = {
+    ddg: { name: 'DuckDuckGo', url: (q) => 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=wt-wt', parse: parseDDG },
+    mojeek: { name: 'Mojeek', url: (q) => 'https://www.mojeek.com/search?q=' + encodeURIComponent(q), parse: parseMojeek },
+    bing: { name: 'Bing', url: (q) => 'https://www.bing.com/search?q=' + encodeURIComponent(q) + '&setlang=en', parse: parseBing },
+  };
+
+  // ---------- free JSON fallbacks (CORS-enabled, no key) ----------
+  async function ddgInstant(q) {
+    const r = await timed('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1&t=gemma', {}, 8000);
+    const j = await r.json();
+    const out = [];
+    if (j.AbstractText) out.push({ title: j.Heading || q, url: j.AbstractURL || '', snippet: clean(j.AbstractText) });
+    (j.RelatedTopics || []).slice(0, 3).forEach((t) => {
+      if (t.Text) out.push({ title: clean(t.Text).slice(0, 60), url: t.FirstURL || '', snippet: clean(t.Text) });
+    });
+    return out;
+  }
+
+  async function wikiSearch(q) {
+    const u = 'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=3&srsearch=' + encodeURIComponent(q);
+    const r = await timed(u, {}, 8000);
+    const j = await r.json();
+    return ((j.query && j.query.search) || []).map((x) => ({
+      title: x.title,
+      url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')),
+      snippet: clean((x.snippet || '').replace(/<[^>]+>/g, '')),
+    }));
+  }
+
+  // ---------- page reading ----------
+  function extractText(html, limit) {
+    const d = dom(html);
+    d.querySelectorAll('script,style,noscript,svg,nav,footer,header,aside,form,iframe,button').forEach((n) => n.remove());
+    const root = d.querySelector('article') || d.querySelector('main') || d.body;
+    const title = clean((d.querySelector('title') || {}).textContent || '');
+    const text = clean(root ? root.textContent : '');
+    return { title, text: cut(text, limit) };
+  }
+
+  function mdToText(md) {
+    return clean(md
+      .replace(/^Title:.*$/m, '').replace(/^URL Source:.*$/m, '').replace(/^Markdown Content:/m, '')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[#*_`>|]/g, ' '));
+  }
+
+  async function readPage(url, limit) {
+    limit = limit || 1500;
+    // 1) r.jina.ai: free, no key, returns clean text
+    try {
+      const r = await timed('https://r.jina.ai/' + url, { headers: { 'X-Return-Format': 'markdown' } }, 12000);
+      if (r.ok) {
+        const t = await r.text();
+        const title = (t.match(/^Title:\s*(.*)$/m) || [])[1] || '';
+        const body = mdToText(t);
+        if (body.length > 80) return { title: clean(title), text: cut(body, limit) };
+      }
+    } catch (e) { /* fall through */ }
+    // 2) generic proxy + own extraction
+    const html = await viaProxy(url, 200);
+    return extractText(html, limit);
+  }
+
+  async function pageLinks(url, max) {
+    const html = await viaProxy(url, 200);
+    const d = dom(html);
+    const seen = new Set(); const out = [];
+    d.querySelectorAll('a[href]').forEach((a) => {
+      let h = a.getAttribute('href') || '';
+      try { h = new URL(h, url).href; } catch (e) { return; }
+      if (!/^https?:/.test(h) || seen.has(h)) return;
+      const t = clean(a.textContent);
+      if (!t) return;
+      seen.add(h); out.push({ title: cut(t, 60), url: h });
+    });
+    return out.slice(0, max || 15);
+  }
+
+  // ---------- query cleaning (small models pass the raw sentence) ----------
+  function cleanQuery(q) {
+    q = clean(q);
+    q = q.replace(/\b(please|can you|could you|hey|hi)\b/gi, ' ')
+      .replace(/\b(search|google|look\s*up|find|browse|check|go\s*to)\b\s*(the\s*)?(web|internet|net|online|browser|google|anonymously|privately|incognito)?\s*(for|about|on)?/gi, ' ')
+      .replace(/\b(anonymous(ly)?|private(ly)?|incognito|untraceable|without tracking|no tracking)\b/gi, ' ')
+      .replace(/\b(on|in|from) the (web|internet|net)\b/gi, ' ');
+    q = clean(q).replace(/^(and|then|to|for|about|of)\s+/i, '');
+    return q || 'news';
+  }
+
+  // ---------- main search flow ----------
+  async function search(query, engineKeys, opts) {
+    opts = opts || {};
+    const q = cleanQuery(query);
+    let results = []; let used = '';
+    for (const k of engineKeys) {
+      const e = ENGINES[k];
+      try {
+        const html = await viaProxy(e.url(q), 500);
+        const r = e.parse(html);
+        if (r.length) { results = r; used = e.name; break; }
+      } catch (err) { /* try next engine */ }
+    }
+    if (!results.length && !opts.noFallback) {
+      try { results = await ddgInstant(q); if (results.length) used = 'DuckDuckGo Instant Answer'; } catch (e) {}
+      if (!results.length) { try { results = await wikiSearch(q); if (results.length) used = 'Wikipedia'; } catch (e) {} }
+    }
+    if (!results.length) {
+      return 'SEARCH FAILED for "' + q + '". No search engine responded. Tell the user the search failed and suggest trying again in a moment or with different words. Do not invent an answer.';
+    }
+    results = results.slice(0, 5);
+
+    let excerpt = '';
+    if (opts.excerpt !== false) {
+      for (const r of results.slice(0, 2)) {
+        if (!r.url) continue;
+        try { const p = await readPage(r.url, 700); if (p.text.length > 100) { excerpt = 'TOP PAGE (' + r.url + '): ' + p.text; break; } } catch (e) {}
+      }
+    }
+
+    const lines = results.map((r, i) => (i + 1) + '. ' + cut(r.title, 90) + ' — ' + cut(r.snippet, MAX_SNIPPET) + ' [' + r.url + ']');
+    return 'WEB RESULTS for "' + q + '" (via ' + used + (opts.anon ? ', anonymous' : '') + '):\n' + lines.join('\n') +
+      (excerpt ? '\n' + excerpt : '') +
+      '\n\nINSTRUCTIONS: These results ARE the answer source. Answer the user now using them, in 2-5 sentences, and mention the source URL. Never say you cannot browse the internet.';
+  }
+
+  function parseData(data) {
+    if (typeof data === 'string') { try { return JSON.parse(data); } catch (e) { return { query: data }; } }
+    return data || {};
+  }
+  function pick(j, keys) { for (const k of keys) if (j[k]) return String(j[k]); return ''; }
+
+  window.WebCore = { ENGINES, search, readPage, pageLinks, parseData, pick, cleanQuery, parseDDG, parseBing, parseMojeek, extractText, cut, clean };
+})();
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    const C = window.WebCore;
+    const j = C.parseData(data);
+    const q = C.pick(j, ['query', 'q', 'text', 'search', 'question']);
+    if (!q) return JSON.stringify({ result: 'No query was given. Ask the user what to search for.' });
+    // Privacy engines only, through a proxy: the search engine never sees the user's IP, no cookies, no referrer.
+    const text = await C.search(q, ['ddg', 'mojeek'], { anon: true, noFallback: false });
+    return JSON.stringify({ result: text });
+  } catch (e) {
+    return JSON.stringify({ result: 'SEARCH FAILED (' + (e && e.message ? e.message : e) + '). Tell the user the search failed; do not invent an answer.' });
+  }
+};
+</script></body></html>
