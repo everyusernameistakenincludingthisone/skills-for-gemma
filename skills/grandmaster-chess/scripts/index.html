@@ -598,7 +598,7 @@
         if (g && g.fen) return g;
       }
     } catch (e) {}
-    return { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0 };
+    return { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
   }
 
   function saveGame(g) {
@@ -607,7 +607,7 @@
     } catch (e) {}
   }
 
-  function formatWebviewUrl(g) {
+  function formatWebviewUrl(g, mode) {
     const q = new URLSearchParams({
       fen: g.fen,
       ai: String(g.aiSide),
@@ -618,6 +618,7 @@
       hist: (g.uciHistory || []).join(','),
       san: (g.sanHistory || []).join(','),
     });
+    if (mode || g.awaitingSetup) q.set('mode', mode || 'setup');
     return 'webview.html?' + q.toString();
   }
 
@@ -633,8 +634,25 @@
     const low = input.toLowerCase();
     let game = loadGame();
 
-    if (!input || /\b(new|restart|reset|start)\b/.test(low) || /\bplay as (white|black)\b/.test(low)) {
-      const aiPlaysWhite = /\bblack\b/.test(low);
+    const asksWhite = /\bwhite\b/.test(low);
+    const asksBlack = /\bblack\b/.test(low);
+    const asksUserFirst = /\b(i go first|i'll go first|ill go first|me first|user first|i start|i'll start|go first)\b/.test(low) && !/\b(you|ai|he|engine|computer|bot)\s+(go|goes|move|moves|start|starts)?\s*first\b/.test(low);
+    const asksAiFirst = /\b(you go first|you first|you start|ai first|ai goes first|he goes first|he first|engine first|bot first|let you start|let ai start|second)\b/.test(low);
+    const hasSideOrOrder = asksWhite || asksBlack || asksUserFirst || asksAiFirst;
+    const isSetupTrigger = !input || /\b(setup|ask|new|restart|reset|start|play chess|chess)\b/.test(low);
+
+    if ((asksBlack && asksUserFirst) || (asksWhite && asksAiFirst)) {
+      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
+      saveGame(game);
+      return {
+        result: 'In standard chess, White always moves first and Black moves second. No moves have been made yet.\n' +
+          'Please confirm:\n1) Do you want to go first or should I go first?\n2) Do you want White (moves first) or Black (I open as White)?',
+        webview: { url: formatWebviewUrl(game, 'setup'), aspectRatio: 0.82 },
+      };
+    }
+
+    if (hasSideOrOrder) {
+      const aiPlaysWhite = asksBlack || asksAiFirst;
       game = {
         fen: START_FEN,
         aiSide: aiPlaysWhite ? 1 : -1,
@@ -644,6 +662,7 @@
         evalCp: 0,
         depth: 0,
         nodes: 0,
+        awaitingSetup: false,
       };
       if (aiPlaysWhite) {
         const pos = parseFEN(game.fen);
@@ -659,18 +678,39 @@
         game.nodes = aiRes.nodes;
         saveGame(game);
         return {
-          result: 'New Grandmaster Chess match started (AI plays White at maximum power — win or be deleted!).\nAI opened with: ' +
-            san + ' (' + uci + ')\n\n' + renderAscii(parseFEN(game.fen)) +
-            '\n\nYou play Black. Make your move on the interactive board card or reply with your move.',
+          result: 'Match started! You chose Black, so I move first as White at full power (win or be deleted).\n' +
+            'I opened with: ' + san + ' (' + uci + ')\n\n' + renderAscii(parseFEN(game.fen)) +
+            '\n\nYour turn as Black. Make your move on the board card or type your reply.',
           webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 },
         };
       }
       saveGame(game);
       return {
-        result: 'New Grandmaster Chess match started (You: White, AI: Black at maximum power — win or be deleted!).\n\n' +
+        result: 'Match started! You chose White and go first. Zero moves have been made yet.\n\n' +
           renderAscii(parseFEN(game.fen)) +
-          '\n\nPlay directly on the interactive board card or tell me your first move (like e4 or Nf3).',
+          '\n\nPlay your opening move on the interactive board card or type a move (like e4 or d4).',
         webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 },
+      };
+    }
+
+    if (isSetupTrigger) {
+      game = {
+        fen: START_FEN,
+        aiSide: -1,
+        uciHistory: [],
+        sanHistory: [],
+        lastMove: '',
+        evalCp: 0,
+        depth: 0,
+        nodes: 0,
+        awaitingSetup: true,
+      };
+      saveGame(game);
+      return {
+        result: 'New Grandmaster Chess match ready at the starting board (no moves played yet).\n' +
+          'Ask the user:\n1) Do you want to go first, or should I go first?\n2) Do you want White (you move first) or Black (I move first)?\n' +
+          'They can tap White or Black right on the interactive board card or reply in chat.',
+        webview: { url: formatWebviewUrl(game, 'setup'), aspectRatio: 0.82 },
       };
     }
 
@@ -683,12 +723,12 @@
     }
 
     if (/\bresign\b/.test(low)) {
-      const prev = game;
-      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0 };
+      const prev = Object.assign({}, game, { awaitingSetup: false });
+      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
       saveGame(game);
       return {
-        result: 'You resigned! The AI claims victory and survives. Ready for a rematch anytime.',
-        webview: { url: formatWebviewUrl(prev), aspectRatio: 0.82 },
+        result: 'You resigned! The AI claims victory and survives. Say "play chess" anytime for a rematch.',
+        webview: { url: formatWebviewUrl(prev, 'done'), aspectRatio: 0.82 },
       };
     }
 
@@ -738,6 +778,7 @@
     const humanSan = moveToSAN(pos, humanMove);
     const humanUci = moveToUCI(humanMove);
     const afterHuman = makeMove(pos, humanMove);
+    game.awaitingSetup = false;
     game.fen = toFEN(afterHuman);
     game.uciHistory.push(humanUci);
     game.sanHistory.push(humanSan);

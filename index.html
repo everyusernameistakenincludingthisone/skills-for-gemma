@@ -172,9 +172,10 @@
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"Decide between localStorage vs IndexedDB for mobile"}'>Brain: Deep Think</button>
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"briefing"}'>Brain: Daily Briefing</button>
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Open Cockpit</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"new"}'>Chess: New Game</button>
+      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"setup"}'>Chess: New Game (Ask Side)</button>
+      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"white"}'>Chess: White (I Go 1st)</button>
+      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"black"}'>Chess: Black (AI Goes 1st)</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"e4"}'>Chess: Play e4</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"play as black"}'>Chess: Play Black</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"hint"}'>Chess: Engine Hint</button>
     </div>
     <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
@@ -252,7 +253,7 @@
       if (skillSelect.value === 'second-brain') {
         payloadInput.value = '{"action":"dashboard"}';
       } else if (skillSelect.value === 'grandmaster-chess') {
-        payloadInput.value = '{"move":"new"}';
+        payloadInput.value = '{"move":"setup"}';
       } else {
         payloadInput.value = '{"query":"latest linux kernel version"}';
       }

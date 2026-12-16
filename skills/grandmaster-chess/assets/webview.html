@@ -243,6 +243,52 @@
     .promo-btn:hover { border-color: var(--gold); }
     .promo-btn svg { width: 34px; height: 34px; }
 
+    .setup-box {
+      background: rgba(19, 26, 38, 0.97);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 14px 12px;
+      width: 88%;
+      max-width: 295px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    }
+    .setup-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      margin: 0 0 4px;
+      color: var(--text);
+    }
+    .setup-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin: 0 0 10px;
+      line-height: 1.35;
+    }
+    .setup-choices {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .side-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      padding: 10px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #1a2333;
+      color: var(--text);
+      cursor: pointer;
+      font: inherit;
+    }
+    .side-btn:hover { border-color: var(--gold); background: #222e42; }
+    .side-btn svg { width: 30px; height: 30px; }
+    .side-btn strong { font-size: 12px; }
+    .side-btn span { font-size: 10px; color: var(--muted); }
+
     .status-line {
       text-align: center;
       font-size: 12px;
@@ -258,8 +304,8 @@
 
     .controls {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
     }
     .btn {
       font: inherit;
@@ -324,6 +370,24 @@
           <div class="promo-choices" id="promoChoices"></div>
         </div>
       </div>
+      <div class="promo-overlay" id="setupOverlay">
+        <div class="setup-box">
+          <p class="setup-title">WHO MOVES FIRST?</p>
+          <p class="setup-sub">Choose your color. White always makes the first move.</p>
+          <div class="setup-choices">
+            <button class="side-btn" id="pickWhiteBtn" type="button">
+              <span id="pickWhiteIcon"></span>
+              <strong>White</strong>
+              <span>I go first</span>
+            </button>
+            <button class="side-btn" id="pickBlackBtn" type="button">
+              <span id="pickBlackIcon"></span>
+              <strong>Black</strong>
+              <span>AI goes first</span>
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="player-strip">
@@ -334,8 +398,7 @@
     <div class="status-line" id="statusLine">Your turn — tap a piece to play.</div>
 
     <div class="controls">
-      <button class="btn btn-accent" id="btnNewW" type="button">New (W)</button>
-      <button class="btn" id="btnNewB" type="button">Play (B)</button>
+      <button class="btn btn-accent" id="btnNew" type="button">New Game</button>
       <button class="btn" id="btnFlip" type="button">Flip</button>
       <button class="btn" id="btnUndo" type="button">Undo</button>
       <button class="btn" id="btnHint" type="button">Hint</button>
@@ -776,7 +839,7 @@
     }
 
     // ---- Card UI State & Persistence ----
-    let game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0 };
+    let game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
     let flipped = false;
     let selectedSq = -1;
     let hintSquares = [];
@@ -791,6 +854,7 @@
         if (raw) stored = JSON.parse(raw);
       } catch (e) {}
 
+      const mode = qp.get('mode') || '';
       if (qp.get('fen')) {
         game = {
           fen: qp.get('fen'),
@@ -801,6 +865,7 @@
           evalCp: parseInt(qp.get('eval') || '0', 10) || 0,
           depth: parseInt(qp.get('depth') || '0', 10) || 0,
           nodes: parseInt(qp.get('nodes') || '0', 10) || 0,
+          awaitingSetup: mode === 'setup',
         };
         saveGame();
       } else if (stored && stored.fen) {
@@ -847,6 +912,9 @@
     const movesStripEl = document.getElementById('movesStrip');
     const promoOverlay = document.getElementById('promoOverlay');
     const promoChoices = document.getElementById('promoChoices');
+    const setupOverlay = document.getElementById('setupOverlay');
+    document.getElementById('pickWhiteIcon').innerHTML = pieceSVG(6);
+    document.getElementById('pickBlackIcon').innerHTML = pieceSVG(-6);
 
     function render() {
       const pos = parseFEN(game.fen);
@@ -970,10 +1038,13 @@
       }
 
       const btnsDisabled = aiThinking;
-      document.getElementById('btnNewW').disabled = btnsDisabled;
-      document.getElementById('btnNewB').disabled = btnsDisabled;
+      setupOverlay.classList.toggle('open', Boolean(game.awaitingSetup && !aiThinking));
+      if (game.awaitingSetup) {
+        statusLineEl.textContent = 'Pick White (you go first) or Black (AI goes first).';
+      }
+      document.getElementById('btnNew').disabled = btnsDisabled;
       document.getElementById('btnUndo').disabled = btnsDisabled || game.uciHistory.length === 0;
-      document.getElementById('btnHint').disabled = btnsDisabled || st.over || pos.turn === game.aiSide;
+      document.getElementById('btnHint').disabled = btnsDisabled || game.awaitingSetup || st.over || pos.turn === game.aiSide;
     }
 
     function applyMoveAndReply(pos, move) {
@@ -1026,7 +1097,7 @@
     }
 
     function onSquareTap(sq) {
-      if (aiThinking) return;
+      if (aiThinking || game.awaitingSetup) return;
       const pos = parseFEN(game.fen);
       if (gameStatus(pos).over || pos.turn === game.aiSide) return;
 
@@ -1066,17 +1137,24 @@
       render();
     }
 
-    document.getElementById('btnNewW').onclick = () => {
+    document.getElementById('btnNew').onclick = () => {
       if (aiThinking) return;
-      selectedSq = -1; hintSquares = []; flipped = false;
-      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0 };
+      selectedSq = -1; hintSquares = [];
+      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
       saveGame();
       render();
     };
-    document.getElementById('btnNewB').onclick = () => {
+    document.getElementById('pickWhiteBtn').onclick = () => {
+      if (aiThinking) return;
+      selectedSq = -1; hintSquares = []; flipped = false;
+      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: false };
+      saveGame();
+      render();
+    };
+    document.getElementById('pickBlackBtn').onclick = () => {
       if (aiThinking) return;
       selectedSq = -1; hintSquares = []; flipped = true;
-      game = { fen: START_FEN, aiSide: 1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0 };
+      game = { fen: START_FEN, aiSide: 1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: false };
       saveGame();
       runAiTurn();
     };
@@ -1104,7 +1182,7 @@
       render();
     };
     document.getElementById('btnHint').onclick = () => {
-      if (aiThinking) return;
+      if (aiThinking || game.awaitingSetup) return;
       const pos = parseFEN(game.fen);
       if (gameStatus(pos).over || pos.turn === game.aiSide) return;
       const hint = findBestMove(pos, game.uciHistory, 650);
@@ -1117,7 +1195,7 @@
 
     loadInitialGame();
     render();
-    if (parseFEN(game.fen).turn === game.aiSide && !gameStatus(parseFEN(game.fen)).over) {
+    if (!game.awaitingSetup && parseFEN(game.fen).turn === game.aiSide && !gameStatus(parseFEN(game.fen)).over) {
       runAiTurn();
     }
   })();

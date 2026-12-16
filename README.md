@@ -43,7 +43,8 @@ https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/g
 - `"Give me my daily briefing"` · `"Show dashboard"` · `"Export backup"`
 
 ### Grandmaster Chess (`skills/grandmaster-chess`)
-- `"Play chess"` · `"New chess game"` · `"Play as black"`
+- `"Play chess"` · `"New chess game"` (asks whether you want White or Black and who goes first)
+- `"White"` / `"I go first"` · `"Black"` / `"You go first"`
 - `"e4"` · `"Nf3"` · `"O-O"` · `"e2e4"`
 - `"Show board"` · `"Hint"` · `"Resign"`
 
