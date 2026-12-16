@@ -1,0 +1,630 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/*
+ * Second Brain — 100% Offline Self-Evolving Autonomous Agent for Gemma 2B / 4B
+ * Features: PARA Atomic Notes, Bidirectional Links, Goal Alignment, 3-Layer Self-Evolution,
+ * User Correction Loop, ReThinking Cycle, Auto-Distillation (>100 events), PII-Stripped Capsules,
+ * and Interactive Offline Evolution Dashboard. Zero network calls, zero API keys.
+ */
+(function () {
+  const STORAGE_KEY = 'gemma_second_brain_v1';
+  const MAX_EVENTS_BEFORE_DISTILL = 100;
+  const STOPWORDS = new Set([
+    'a','an','the','and','or','but','in','on','at','to','for','of','with','by','from','as','is','are','was','were',
+    'be','been','being','have','has','had','do','does','did','will','would','could','should','may','might','can',
+    'this','that','these','those','it','its','i','me','my','you','your','we','our','they','their','what','which',
+    'who','when','where','why','how','about','into','over','after','before','also','just','only','very','more'
+  ]);
+
+  let memFallback = null;
+
+  function defaultState() {
+    return {
+      version: '1.0',
+      notes: [],
+      goals: [],
+      rules: [],
+      capsules: [],
+      events: [],
+      stats: { saves: 0, recalls: 0, rethinks: 0, evolutions: 0, distillations: 0 },
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.notes)) return parsed;
+      }
+    } catch (e) {}
+    return memFallback || (memFallback = defaultState());
+  }
+
+  function saveState(state) {
+    memFallback = state;
+    try {
+      if (window.localStorage) {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    } catch (e) {}
+  }
+
+  function clean(s) {
+    return (s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function cut(s, n) {
+    s = clean(s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function uid(prefix) {
+    return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  }
+
+  function tokenize(text) {
+    return clean(text)
+      .toLowerCase()
+      .replace(/[^a-z0-9#\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2 && !STOPWORDS.has(w));
+  }
+
+  function extractTags(text) {
+    const explicit = [...(text || '').matchAll(/#([a-zA-Z0-9_-]{2,30})/g)].map((m) => m[1].toLowerCase());
+    const words = tokenize(text).filter((w) => !w.startsWith('#'));
+    const freq = {};
+    words.forEach((w) => { freq[w] = (freq[w] || 0) + 1; });
+    const top = Object.entries(freq)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4)
+      .map((e) => e[0]);
+    return [...new Set([...explicit, ...top])].slice(0, 6);
+  }
+
+  function classifyPARA(text, explicitCat) {
+    if (explicitCat && /^(project|area|resource|archive)$/i.test(explicitCat)) {
+      return explicitCat.toLowerCase();
+    }
+    const t = (text || '').toLowerCase();
+    if (/\b(archived?|completed?|finished|done|closed)\b/.test(t)) return 'archive';
+    if (/\b(project|deadline|due|launch|build|milestone|ship|sprint|deliver|task|todo)\b/.test(t)) return 'project';
+    if (/\b(health|fitness|sleep|diet|finance|budget|habit|routine|career|family|mindset|productivity)\b/.test(t)) return 'area';
+    return 'resource';
+  }
+
+  function scoreOverlap(tokensA, tokensB) {
+    if (!tokensA.length || !tokensB.length) return 0;
+    const setB = new Set(tokensB);
+    let hits = 0;
+    for (const t of new Set(tokensA)) {
+      if (setB.has(t)) hits++;
+    }
+    return hits / Math.sqrt(tokensA.length * tokensB.length);
+  }
+
+  function logEvent(state, type, summary) {
+    state.events.push({ id: uid('ev'), type, summary: cut(summary, 120), at: new Date().toISOString() });
+    if (state.events.length > MAX_EVENTS_BEFORE_DISTILL) {
+      distillInternal(state, true);
+    }
+  }
+
+  function distillInternal(state, auto) {
+    const removedCount = Math.max(0, state.events.length - 50);
+    if (removedCount > 0) {
+      const oldEvents = state.events.splice(0, removedCount);
+      const counts = {};
+      oldEvents.forEach((e) => { counts[e.type] = (counts[e.type] || 0) + 1; });
+      const summary = Object.entries(counts).map(([k, v]) => v + ' ' + k).join(', ');
+      state.capsules.push({
+        id: uid('cap'),
+        title: (auto ? 'Auto-distilled' : 'Manual') + ' memory cycle (' + oldEvents.length + ' events)',
+        summary: 'Consolidated ' + summary + ' from ' + (oldEvents[0] ? oldEvents[0].at.slice(0, 10) : 'recent') + '.',
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    // Compress low-importance archived notes if notes > 120 to stay mobile OOM-safe
+    if (state.notes.length > 120) {
+      const toKeep = [];
+      const toArchive = [];
+      state.notes.forEach((n, idx) => {
+        if (idx < state.notes.length - 80 && n.category === 'archive' && (n.links || []).length === 0) {
+          toArchive.push(n);
+        } else {
+          toKeep.push(n);
+        }
+      });
+      if (toArchive.length) {
+        state.notes = toKeep;
+        state.capsules.push({
+          id: uid('cap'),
+          title: 'Archived note digest (' + toArchive.length + ' notes)',
+          summary: toArchive.slice(0, 8).map((n) => n.title).join('; '),
+          createdAt: new Date().toISOString(),
+        });
+      }
+    }
+
+    state.stats.distillations = (state.stats.distillations || 0) + 1;
+    return removedCount;
+  }
+
+  function formatActiveRules(state) {
+    const top = [...state.rules].sort((a, b) => b.score - a.score).slice(0, 5);
+    if (!top.length) return '';
+    return '\nActive User Rules (apply these):\n' + top.map((r, i) => (i + 1) + '. ' + r.rule).join('\n');
+  }
+
+  function saveNote(state, content, opts) {
+    opts = opts || {};
+    const text = clean(content);
+    if (!text) return 'Ask the user what thought, fact, or note they want to save.';
+
+    const category = classifyPARA(text, opts.category);
+    const tags = extractTags(text);
+    const tokens = tokenize(text);
+    const title = cut(text.split(/[.!?\n]/)[0] || text, 65);
+
+    // Link related notes bidirectionally
+    const relatedIds = [];
+    state.notes.forEach((existing) => {
+      const sim = scoreOverlap(tokens, tokenize(existing.content + ' ' + (existing.tags || []).join(' ')));
+      if (sim >= 0.2) {
+        relatedIds.push(existing.id);
+        if (!Array.isArray(existing.links)) existing.links = [];
+        if (!existing.links.includes('pending')) existing.links.push(existing.id);
+      }
+    });
+
+    // Align against active goals
+    const alignedGoalIds = [];
+    const alignedGoalNames = [];
+    state.goals
+      .filter((g) => g.status === 'active')
+      .forEach((g) => {
+        const gSim = scoreOverlap(tokens, tokenize(g.title + ' ' + (g.keywords || []).join(' ')));
+        if (gSim >= 0.15) {
+          alignedGoalIds.push(g.id);
+          alignedGoalNames.push(g.title);
+        }
+      });
+
+    const id = uid('note');
+    const note = {
+      id,
+      title,
+      content: text,
+      category,
+      tags,
+      links: relatedIds.slice(0, 6),
+      goalIds: alignedGoalIds,
+      importance: opts.importance || (alignedGoalIds.length ? 2 : 1),
+      createdAt: new Date().toISOString(),
+    };
+
+    // Update reverse links with actual id
+    state.notes.forEach((existing) => {
+      if (relatedIds.includes(existing.id)) {
+        existing.links = [...new Set([...(existing.links || []).filter((x) => x !== existing.id), id])].slice(0, 8);
+      }
+    });
+
+    state.notes.push(note);
+    state.stats.saves = (state.stats.saves || 0) + 1;
+    logEvent(state, 'save', '[' + category.toUpperCase() + '] ' + title);
+    saveState(state);
+
+    return (
+      'Saved atomic note to Second Brain:\n' +
+      '- ID: ' + id + '\n' +
+      '- PARA Category: ' + category.toUpperCase() + '\n' +
+      '- Tags: ' + (tags.map((t) => '#' + t).join(' ') || 'none') + '\n' +
+      '- Linked notes: ' + relatedIds.length + '\n' +
+      (alignedGoalNames.length ? '- Aligned goals: ' + alignedGoalNames.join(', ') + '\n' : '') +
+      formatActiveRules(state) +
+      '\nConfirm to the user that this note is saved and organized in their Second Brain.'
+    );
+  }
+
+  function recallNotes(state, query) {
+    const q = clean(query);
+    const qTokens = tokenize(q);
+    state.stats.recalls = (state.stats.recalls || 0) + 1;
+
+    const scored = state.notes
+      .map((n) => {
+        const nTokens = tokenize(n.title + ' ' + n.content + ' ' + (n.tags || []).join(' '));
+        let score = scoreOverlap(qTokens, nTokens);
+        if (n.content.toLowerCase().includes(q.toLowerCase())) score += 0.5;
+        if (n.category === q.toLowerCase()) score += 0.4;
+        return { note: n, score };
+      })
+      .filter((x) => (qTokens.length ? x.score > 0.05 : true))
+      .sort((a, b) => b.score - a.score || (b.note.createdAt > a.note.createdAt ? 1 : -1))
+      .slice(0, 6);
+
+    const matchingCapsules = state.capsules
+      .filter((c) => !qTokens.length || scoreOverlap(qTokens, tokenize(c.title + ' ' + c.summary)) > 0.1)
+      .slice(-3);
+
+    logEvent(state, 'recall', q || 'recent notes');
+    saveState(state);
+
+    if (!scored.length && !matchingCapsules.length) {
+      return (
+        'No saved notes matched "' + q + '" yet (total notes: ' + state.notes.length + ').' +
+        formatActiveRules(state) +
+        '\nLet the user know their Second Brain has no matching notes yet and offer to save this topic.'
+      );
+    }
+
+    const lines = scored.map((x, i) => {
+      const n = x.note;
+      return (
+        (i + 1) + '. [' + n.category.toUpperCase() + '] ' + n.title + '\n' +
+        '   Content: ' + cut(n.content, 260) + '\n' +
+        '   Tags: ' + (n.tags || []).map((t) => '#' + t).join(' ') +
+        ' | Links: ' + (n.links || []).length +
+        ' | Saved: ' + n.createdAt.slice(0, 10)
+      );
+    });
+
+    const capText = matchingCapsules.length
+      ? '\n\nDistilled Memory Capsules:\n' + matchingCapsules.map((c) => '- ' + c.title + ': ' + c.summary).join('\n')
+      : '';
+
+    return (
+      'Recalled from Second Brain (' + scored.length + ' matching notes out of ' + state.notes.length + '):\n\n' +
+      lines.join('\n\n') +
+      capText +
+      formatActiveRules(state) +
+      '\nSynthesize a helpful, clear answer using these recalled memories.'
+    );
+  }
+
+  function handleGoals(state, content) {
+    const text = clean(content);
+    const isComplete = /\b(complete|completed|done|finish|finished|achieve|achieved)\b/i.test(text);
+    const isList = !text || /^(list|show|view|my goals|goals|progress|status)$/i.test(text);
+
+    if (!isList && isComplete) {
+      const targetTokens = tokenize(text.replace(/\b(complete|completed|done|finish|finished|goal)\b/gi, ' '));
+      let best = null;
+      let bestScore = 0;
+      state.goals.forEach((g) => {
+        const s = scoreOverlap(targetTokens, tokenize(g.title));
+        if (s > bestScore) { bestScore = s; best = g; }
+      });
+      if (best) {
+        best.status = 'done';
+        best.progress = 100;
+        logEvent(state, 'goal_done', best.title);
+        saveState(state);
+        return 'Marked goal "' + best.title + '" as completed! Celebrate the milestone with the user.';
+      }
+    }
+
+    if (!isList) {
+      const cleanGoal = clean(text.replace(/^(?:add|create|set|new|my)\s+goal(?:\s+is|:)?\s*/i, ''));
+      if (cleanGoal.length > 2) {
+        const goal = {
+          id: uid('goal'),
+          title: cut(cleanGoal, 90),
+          status: 'active',
+          progress: 0,
+          keywords: tokenize(cleanGoal),
+          createdAt: new Date().toISOString(),
+        };
+        state.goals.push(goal);
+        logEvent(state, 'goal_add', goal.title);
+        saveState(state);
+        return (
+          'Added new Goal to Second Brain:\n- ' + goal.title +
+          '\nFuture notes will automatically link and align to this goal.' +
+          formatActiveRules(state)
+        );
+      }
+    }
+
+    if (!state.goals.length) {
+      return 'No goals are set yet. Ask the user what personal or project goals they want to track.';
+    }
+
+    const lines = state.goals.map((g, i) => {
+      const alignedCount = state.notes.filter((n) => (n.goalIds || []).includes(g.id)).length;
+      return (i + 1) + '. [' + g.status.toUpperCase() + '] ' + g.title + ' (aligned notes: ' + alignedCount + ')';
+    });
+
+    return 'Active & Completed Goals:\n' + lines.join('\n') + formatActiveRules(state) + '\nSummarize goal alignment and suggest next steps.';
+  }
+
+  function handleCorrection(state, content) {
+    const ruleText = clean(
+      content
+        .replace(/^(?:correction:|actually,?|no,?|wrong,?|from now on,?|remember(?: that)?|learn(?: that)?|evolve:?)\s*/i, '')
+    );
+    if (!ruleText) return 'Ask the user what preference or correction they want the Second Brain to learn.';
+
+    const tokens = tokenize(ruleText);
+    const existing = state.rules.find((r) => scoreOverlap(tokens, tokenize(r.rule)) >= 0.55);
+    if (existing) {
+      existing.rule = cut(ruleText, 140);
+      existing.score = Math.min(10, existing.score + 2);
+      existing.hits += 1;
+    } else {
+      state.rules.push({
+        id: uid('rule'),
+        rule: cut(ruleText, 140),
+        source: 'user_correction',
+        score: 5,
+        hits: 1,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    state.stats.evolutions = (state.stats.evolutions || 0) + 1;
+    logEvent(state, 'evolve', ruleText);
+    saveState(state);
+
+    return (
+      'Self-Evolution Layer Updated — Learned New Rule:\n' +
+      '- "' + cut(ruleText, 140) + '"\n' +
+      '- Total learned rules: ' + state.rules.length + '\n' +
+      formatActiveRules(state) +
+      '\nAcknowledge the correction and immediately follow this new rule going forward.'
+    );
+  }
+
+  function handleRethink(state, content) {
+    const topic = clean(
+      content.replace(/^(?:rethink this|rethink|rethinking cycle|overthink|analyze|plan|reflect on)\s*:?\s*/i, '')
+    ) || 'current priorities and projects';
+
+    const tokens = tokenize(topic);
+    const relatedNotes = state.notes
+      .map((n) => ({ n, s: scoreOverlap(tokens, tokenize(n.title + ' ' + n.content)) }))
+      .filter((x) => x.s > 0.05)
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 4)
+      .map((x) => x.n);
+
+    const activeGoals = state.goals.filter((g) => g.status === 'active').slice(0, 4);
+
+    // Save a #rethinking atomic reflection note
+    const reflectionNote = {
+      id: uid('note'),
+      title: 'ReThinking: ' + cut(topic, 50),
+      content: 'ReThinking Cycle on: ' + topic + ' #rethinking',
+      category: 'resource',
+      tags: [...new Set(['rethinking', ...extractTags(topic)])].slice(0, 6),
+      links: relatedNotes.map((n) => n.id),
+      goalIds: activeGoals.map((g) => g.id),
+      importance: 2,
+      createdAt: new Date().toISOString(),
+    };
+    state.notes.push(reflectionNote);
+    state.stats.rethinks = (state.stats.rethinks || 0) + 1;
+    logEvent(state, 'rethink', topic);
+    saveState(state);
+
+    return (
+      'ReThinking & ReAct Planning Scaffold for "' + topic + '":\n' +
+      '- Stored reflection ID: ' + reflectionNote.id + ' (#rethinking)\n' +
+      '- Related memories (' + relatedNotes.length + '): ' +
+        (relatedNotes.length ? relatedNotes.map((n) => n.title + ' (' + cut(n.content, 110) + ')').join(' | ') : 'None yet') + '\n' +
+      '- Active goals (' + activeGoals.length + '): ' +
+        (activeGoals.length ? activeGoals.map((g) => g.title).join(' | ') : 'None set yet') + '\n' +
+      formatActiveRules(state) +
+      '\n\nWalk through a structured ReAct reasoning response:\n' +
+      '1. Thought & Perspective (core tensions, blind spots, assumptions)\n' +
+      '2. Alignment with Memories & Goals\n' +
+      '3. Concrete Next Actions (clear numbered steps).'
+    );
+  }
+
+  function stripPII(text) {
+    return (text || '')
+      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL]')
+      .replace(/(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}/g, '[PHONE]')
+      .replace(/\b(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{12,}\b/g, '[SECRET]');
+  }
+
+  function exportCapsule(state) {
+    const capsule = {
+      schema: 'second-brain-capsule-v1',
+      exportedAt: new Date().toISOString(),
+      notes: state.notes.map((n) => ({
+        title: stripPII(n.title),
+        content: stripPII(n.content),
+        category: n.category,
+        tags: n.tags || [],
+      })),
+      goals: state.goals.map((g) => ({ title: stripPII(g.title), status: g.status })),
+      rules: state.rules.map((r) => ({ rule: stripPII(r.rule), score: r.score })),
+    };
+    return (
+      'Exported PII-Stripped Knowledge Capsule (' + capsule.notes.length + ' notes, ' + capsule.goals.length + ' goals, ' + capsule.rules.length + ' rules):\n' +
+      '```json\n' + JSON.stringify(capsule) + '\n```\n' +
+      'Share this JSON block with the user so they can back it up or import it on another device.'
+    );
+  }
+
+  function importCapsule(state, rawJson) {
+    const match = (rawJson || '').match(/\{[\s\S]*\}/);
+    if (!match) return 'Ask the user to paste the exported Knowledge Capsule JSON object to import.';
+    let cap;
+    try {
+      cap = JSON.parse(match[0]);
+    } catch (e) {
+      return 'Invalid capsule JSON format. Ask the user to verify the JSON block.';
+    }
+    let added = 0;
+    (cap.notes || []).forEach((n) => {
+      if (n && n.content) {
+        state.notes.push({
+          id: uid('note'),
+          title: cut(n.title || n.content, 65),
+          content: clean(n.content),
+          category: classifyPARA(n.content, n.category),
+          tags: Array.isArray(n.tags) ? n.tags.slice(0, 6) : extractTags(n.content),
+          links: [],
+          goalIds: [],
+          importance: 1,
+          createdAt: new Date().toISOString(),
+        });
+        added++;
+      }
+    });
+    (cap.goals || []).forEach((g) => {
+      if (g && g.title) {
+        state.goals.push({
+          id: uid('goal'),
+          title: cut(g.title, 90),
+          status: g.status === 'done' ? 'done' : 'active',
+          progress: g.status === 'done' ? 100 : 0,
+          keywords: tokenize(g.title),
+          createdAt: new Date().toISOString(),
+        });
+      }
+    });
+    (cap.rules || []).forEach((r) => {
+      if (r && r.rule) {
+        state.rules.push({
+          id: uid('rule'),
+          rule: cut(r.rule, 140),
+          source: 'imported_capsule',
+          score: Number(r.score) || 3,
+          hits: 1,
+          createdAt: new Date().toISOString(),
+        });
+      }
+    });
+    logEvent(state, 'import', 'Imported ' + added + ' capsule notes');
+    saveState(state);
+    return 'Successfully imported Knowledge Capsule (' + added + ' notes merged into Second Brain).';
+  }
+
+  function buildDashboard(state) {
+    const paraCounts = { project: 0, area: 0, resource: 0, archive: 0 };
+    state.notes.forEach((n) => { paraCounts[n.category] = (paraCounts[n.category] || 0) + 1; });
+    const activeGoals = state.goals.filter((g) => g.status === 'active');
+
+    const snapshot = {
+      notes: state.notes.slice(-30),
+      goals: state.goals.slice(-15),
+      rules: state.rules.slice(-15),
+      capsules: state.capsules.slice(-10),
+      stats: state.stats,
+      paraCounts,
+    };
+
+    let stateParam = '';
+    try {
+      const json = JSON.stringify(snapshot);
+      if (json.length < 14000) {
+        stateParam = '?state=' + encodeURIComponent(json);
+      }
+    } catch (e) {}
+
+    const summary =
+      'Second Brain Evolution Dashboard:\n' +
+      '- Total Notes: ' + state.notes.length +
+      ' (Projects: ' + paraCounts.project + ', Areas: ' + paraCounts.area + ', Resources: ' + paraCounts.resource + ', Archives: ' + paraCounts.archive + ')\n' +
+      '- Active Goals: ' + activeGoals.length + ' / ' + state.goals.length + '\n' +
+      '- Evolving Rules (Genes): ' + state.rules.length + '\n' +
+      '- Distilled Capsules: ' + state.capsules.length + ' | Event Log: ' + state.events.length + '/' + MAX_EVENTS_BEFORE_DISTILL + '\n' +
+      (activeGoals.length ? '\nGoals:\n' + activeGoals.map((g) => '- ' + g.title).join('\n') : '') +
+      formatActiveRules(state) +
+      '\n\nSummarize the dashboard stats and recent growth for the user.';
+
+    return {
+      result: summary,
+      webview: {
+        url: 'webview.html' + stateParam,
+        aspectRatio: 1.05,
+      },
+    };
+  }
+
+  function detectAction(rawText, explicitAction) {
+    const act = (explicitAction || '').toLowerCase().trim();
+    if (act && act !== 'auto') return act;
+    const t = clean(rawText).toLowerCase();
+    if (!t) return 'dashboard';
+    if (/\b(show dashboard|dashboard|evolution map|brain stats|show brain|stats)\b/.test(t)) return 'dashboard';
+    if (/\b(export capsule|export brain|share capsule|backup brain)\b/.test(t)) return 'export';
+    if (/\b(import capsule|import brain|load capsule)\b/.test(t) || /"schema"\s*:\s*"second-brain-capsule/.test(rawText || '')) return 'import';
+    if (/\b(distill|compress memory|clean memory)\b/.test(t)) return 'distill';
+    if (/\b(rethink|rethinking|overthink|reflect on|analyze|plan)\b/.test(t)) return 'rethink';
+    if (/\b(goal|goals|milestone)\b/.test(t)) return 'goal';
+    if (/^(correction:|actually|wrong|from now on|always |never |i prefer|don't |stop )/i.test(t) || /\b(evolve|learn that)\b/.test(t)) return 'correct';
+    if (/\b(what do i know|recall|find note|search notes|my notes|what did i save|do i have notes)\b/.test(t)) return 'recall';
+    if (/\b(remember|save|note this|write down|log this|keep in mind)\b/.test(t)) return 'save';
+    return 'recall';
+  }
+
+  function parseData(data) {
+    if (typeof data === 'string') {
+      try { return JSON.parse(data); } catch (e) { return { content: data }; }
+    }
+    return data || {};
+  }
+
+  function pick(j, keys) {
+    for (const k of keys) if (j[k] !== undefined && j[k] !== null && String(j[k]).trim() !== '') return String(j[k]);
+    return '';
+  }
+
+  window.SecondBrain = {
+    run: (data) => {
+      const state = loadState();
+      const j = parseData(data);
+      const rawAction = pick(j, ['action', 'mode', 'type']);
+      const content = pick(j, ['content', 'query', 'q', 'text', 'note', 'goal', 'prompt']);
+      const category = pick(j, ['category', 'para']);
+      const action = detectAction(content, rawAction);
+
+      if (action.includes('dash') || action.includes('stat') || action.includes('map')) {
+        return buildDashboard(state);
+      }
+      if (action.includes('export') || action.includes('capsule')) {
+        return { result: exportCapsule(state) };
+      }
+      if (action.includes('import')) {
+        return { result: importCapsule(state, content) };
+      }
+      if (action.includes('distill')) {
+        const count = distillInternal(state, false);
+        saveState(state);
+        return { result: 'Distilled ' + count + ' older events into compact memory capsules. Total capsules: ' + state.capsules.length + '.' };
+      }
+      if (action.includes('goal')) {
+        return { result: handleGoals(state, content) };
+      }
+      if (action.includes('rethink') || action.includes('think') || action.includes('plan') || action.includes('analy')) {
+        return { result: handleRethink(state, content) };
+      }
+      if (action.includes('correct') || action.includes('evolv') || action.includes('pref') || action.includes('rule')) {
+        return { result: handleCorrection(state, content) };
+      }
+      if (action.includes('recall') || action.includes('search') || action.includes('find') || action.includes('get')) {
+        return { result: recallNotes(state, content) };
+      }
+      return { result: saveNote(state, content, { category }) };
+    },
+  };
+})();
+
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    const out = window.SecondBrain.run(data);
+    return JSON.stringify(out);
+  } catch (e) {
+    return JSON.stringify({
+      result: 'Second Brain error (' + (e && e.message ? e.message : e) + '). Ask the user to rephrase their request.',
+    });
+  }
+};
+</script></body></html>

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Omni Web — Free Agent Skill for Google AI Edge Gallery</title>
+  <title>Gemma Skills — Omni Web &amp; Second Brain for Google AI Edge Gallery</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -17,7 +17,7 @@
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      max-width: 920px;
+      max-width: 960px;
       margin: 0 auto;
       padding: 2.25rem 1rem 4rem;
       line-height: 1.6;
@@ -26,33 +26,42 @@
     }
     h1, h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; margin-top: 2rem; }
     h1 { margin-top: 0; }
-    .hero {
+    .skill-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 1rem;
+      margin: 1rem 0 1.5rem;
+    }
+    .skill-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 1.25rem;
-      margin: 1rem 0 1.5rem;
+      padding: 1.15rem;
     }
-    .url-box {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-top: 0.75rem;
+    .skill-card h3 { margin: 0 0 0.35rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .pill {
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      background: #ddf4ff;
+      color: #0969da;
     }
+    .pill-offline { background: #dafbe1; color: #116329; }
+    .url-box { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; margin-top: 0.65rem; }
     code, pre {
       background: var(--surface);
       border-radius: 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.88em;
+      font-size: 0.86em;
     }
-    code { padding: 0.2em 0.45em; word-break: break-all; border: 1px solid var(--border); }
-    pre { padding: 1rem; overflow-x: auto; white-space: pre-wrap; border: 1px solid var(--border); }
+    code { padding: 0.2em 0.45em; word-break: break-all; border: 1px solid var(--border); background: #fff; }
+    pre { padding: 1rem; overflow-x: auto; white-space: pre-wrap; border: 1px solid var(--border); background: #fff; }
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 0.75rem;
       margin: 1rem 0;
     }
@@ -63,11 +72,11 @@
       background: var(--bg);
     }
     .card strong { display: block; margin-bottom: 0.2rem; }
-    .card span { color: var(--muted); font-size: 0.92rem; }
+    .card span { color: var(--muted); font-size: 0.9rem; }
     .btn {
       font: inherit;
-      font-size: 0.85rem;
-      padding: 0.35rem 0.75rem;
+      font-size: 0.84rem;
+      padding: 0.35rem 0.7rem;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: #fff;
@@ -90,114 +99,151 @@
       margin: 1rem 0;
     }
     .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    input {
-      flex: 1;
-      min-width: 240px;
+    select, input {
       font: inherit;
       padding: 0.45rem 0.7rem;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: #fff;
     }
-    iframe { display: none; }
+    input { flex: 1; min-width: 240px; }
+    #sandbox { display: none; }
+    #dashFrame {
+      display: none;
+      width: 100%;
+      height: 440px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-top: 0.75rem;
+      background: #0d1117;
+    }
     .muted { color: var(--muted); font-size: 0.92rem; }
   </style>
 </head>
 <body>
-  <h1>Omni Web — Agent Skill for Gemma</h1>
-  <p>A free, zero-API-key all-in-one internet skill for <strong>Google AI Edge Gallery</strong>. Designed for on-device Gemma models with automatic keyword triggering, anonymous privacy search, full webpage scraping, and live public knowledge tools.</p>
+  <h1>Gemma Skills for Google AI Edge Gallery</h1>
+  <p>Free, zero-API-key agent skills tuned for <strong>Gemma 2B</strong> (and compatible with Gemma 4B+) in Google AI Edge Gallery.</p>
 
-  <div class="hero">
-    <strong>Install in Google AI Edge Gallery</strong>
-    <p class="muted" style="margin: 0.35rem 0 0;">Open <strong>Agent Skills &rarr; Skills &rarr; + &rarr; Load skill from URL</strong> and paste:</p>
-    <div class="url-box">
-      <code id="skillUrl"></code>
-      <button id="copyBtn" class="btn" type="button">Copy URL</button>
-      <a id="mdLink" href="#">View SKILL.md</a>
-      <a id="jsLink" href="#">View scripts/index.html</a>
-    </div>
-  </div>
+  <div class="skill-grid" id="skillCards"></div>
 
-  <h2>What It Can Do</h2>
+  <h2>Capabilities</h2>
   <div class="grid">
     <div class="card">
-      <strong>Web Search</strong>
-      <span>Searches DuckDuckGo, Yahoo, DuckDuckGo Instant Answers, Wikipedia, Hacker News, and Wikinews with rich top-page excerpts.</span>
+      <strong>Omni Web — Search &amp; Anonymous Browse</strong>
+      <span>DuckDuckGo, Yahoo, Wikipedia, Hacker News, and Wikinews with automatic privacy mode on anonymous/incognito keywords.</span>
     </div>
     <div class="card">
-      <strong>Anonymous Search</strong>
-      <span>Automatically switches to privacy-only search engines with no cookies and no referrer when you ask to search privately or anonymously.</span>
+      <strong>Omni Web — Scrape, Links &amp; Live Data</strong>
+      <span>Full page reading, link extraction, Wayback archives, weather, crypto, currency rates, dictionary, DNS, GitHub, npm, StackOverflow, papers, and books.</span>
     </div>
     <div class="card">
-      <strong>Webpage Scraper &amp; Links</strong>
-      <span>Reads full readable text from any URL, extracts up to 25 clean links, and checks Internet Archive Wayback snapshots.</span>
+      <strong>Second Brain — 100% Offline PARA Memory</strong>
+      <span>Atomic notes auto-sorted into Projects, Areas, Resources, and Archives with bidirectional links and goal alignment.</span>
     </div>
     <div class="card">
-      <strong>Live Weather &amp; Forecast</strong>
-      <span>Current temperature, humidity, wind, precipitation, and 4-day forecasts for any city via Open-Meteo.</span>
-    </div>
-    <div class="card">
-      <strong>Crypto &amp; Currency Rates</strong>
-      <span>Live cryptocurrency prices (CoinGecko) and real-time ECB currency conversions (Frankfurter).</span>
-    </div>
-    <div class="card">
-      <strong>Developer &amp; Research Tools</strong>
-      <span>Search GitHub repositories, npm packages, StackOverflow Q&amp;A, Cloudflare DNS records, and CrossRef academic papers.</span>
-    </div>
-    <div class="card">
-      <strong>Knowledge &amp; Reference</strong>
-      <span>Look up dictionary definitions &amp; synonyms, country profiles, and books via Open Library.</span>
+      <strong>Second Brain — Self-Evolution &amp; ReThinking</strong>
+      <span>Learns user corrections and preferences as evolving rules, runs structured ReAct/ReThinking cycles, auto-distills after 100 events, and exports PII-stripped capsules.</span>
     </div>
   </div>
 
-  <h2>Try It Live</h2>
+  <h2>Try Both Skills Live</h2>
   <div class="runner">
     <div class="row">
+      <select id="skillSelect">
+        <option value="omni-web">omni-web (Online Web Toolkit)</option>
+        <option value="second-brain">second-brain (100% Offline Brain)</option>
+      </select>
       <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
-      <button id="runBtn" class="btn btn-primary" type="button">Run Omni Web</button>
+      <button id="runBtn" class="btn btn-primary" type="button">Run Skill</button>
     </div>
     <div class="row">
-      <button class="btn" type="button" data-payload='{"query":"search anonymously for best privacy browsers"}'>Anonymous Search</button>
-      <button class="btn" type="button" data-payload='{"query":"weather in tokyo"}'>Weather</button>
-      <button class="btn" type="button" data-payload='{"query":"bitcoin and ethereum price"}'>Crypto</button>
-      <button class="btn" type="button" data-payload='{"query":"100 USD to EUR"}'>Currency</button>
-      <button class="btn" type="button" data-payload='{"query":"define ephemeral"}'>Dictionary</button>
-      <button class="btn" type="button" data-payload='{"query":"github google gemma"}'>GitHub</button>
-      <button class="btn" type="button" data-payload='{"url":"https://example.com","mode":"text"}'>Scrape URL</button>
-      <button class="btn" type="button" data-payload='{"url":"https://news.ycombinator.com","mode":"links"}'>Extract Links</button>
-      <button class="btn" type="button" data-payload='{"url":"https://example.com","mode":"wayback"}'>Wayback</button>
+      <button class="btn" type="button" data-skill="omni-web" data-payload='{"query":"search anonymously for best privacy browsers"}'>Omni: Anonymous Search</button>
+      <button class="btn" type="button" data-skill="omni-web" data-payload='{"query":"weather in tokyo"}'>Omni: Weather</button>
+      <button class="btn" type="button" data-skill="omni-web" data-payload='{"url":"https://example.com","mode":"text"}'>Omni: Scrape URL</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"goal","content":"Build my offline Gemma AI workflow"}'>Brain: Add Goal</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"save","content":"Build offline Gemma AI workflow project with localStorage persistence by Friday #ai #gemma"}'>Brain: Save Note</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"correct","content":"Always give structured checklists"}'>Brain: Learn Rule</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"How to make 2B models feel smarter"}'>Brain: ReThink</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Show Dashboard</button>
     </div>
-    <pre id="output">Click "Run Omni Web" or choose a preset above to test the skill directly in your browser.</pre>
+    <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
+    <iframe id="dashFrame" sandbox="allow-scripts allow-same-origin"></iframe>
     <iframe id="sandbox" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
 
   <script>
-    const baseHref = window.location.href.replace(/index\.html$/, '').replace(/\/?$/, '/');
-    const skillUrl = new URL('skills/omni-web', baseHref).href;
-    document.getElementById('skillUrl').textContent = skillUrl;
-    document.getElementById('mdLink').href = skillUrl + '/SKILL.md';
-    document.getElementById('jsLink').href = skillUrl + '/scripts/index.html';
+    const SKILLS = [
+      {
+        name: 'omni-web',
+        title: 'Omni Web',
+        badge: 'Online · Free',
+        badgeClass: 'pill',
+        desc: 'All-in-one web search, anonymous search, webpage scraper, link extractor, Wayback archive, weather, crypto, currency, dictionary, DNS, GitHub, npm, StackOverflow, papers, and books.'
+      },
+      {
+        name: 'second-brain',
+        title: 'Second Brain',
+        badge: '100% Offline',
+        badgeClass: 'pill pill-offline',
+        desc: 'Self-evolving PARA knowledge base, goal tracker, memory recall, user correction loop, ReThinking cycle, auto-distillation, PII-stripped capsules, and visual Evolution Dashboard.'
+      }
+    ];
 
-    document.getElementById('copyBtn').addEventListener('click', (e) => {
-      if (navigator.clipboard) navigator.clipboard.writeText(skillUrl);
-      e.target.textContent = 'Copied!';
-      setTimeout(() => { e.target.textContent = 'Copy URL'; }, 1500);
+    const baseHref = window.location.href.replace(/index\.html$/, '').replace(/\/?$/, '/');
+    const cardsEl = document.getElementById('skillCards');
+
+    SKILLS.forEach((s) => {
+      const skillUrl = new URL('skills/' + s.name, baseHref).href;
+      const card = document.createElement('div');
+      card.className = 'skill-card';
+      card.innerHTML =
+        '<h3>' + s.title + '<span class="' + s.badgeClass + '">' + s.badge + '</span></h3>' +
+        '<p class="muted" style="margin:0">' + s.desc + '</p>' +
+        '<div class="url-box">' +
+          '<code>' + skillUrl + '</code>' +
+          '<button class="btn" type="button" data-copy="' + skillUrl + '">Copy URL</button>' +
+          '<a href="' + skillUrl + '/SKILL.md">SKILL.md</a>' +
+          '<a href="' + skillUrl + '/scripts/index.html">scripts/index.html</a>' +
+        '</div>';
+      cardsEl.appendChild(card);
     });
 
+    const skillSelect = document.getElementById('skillSelect');
     const payloadInput = document.getElementById('payloadInput');
     const runBtn = document.getElementById('runBtn');
     const outputEl = document.getElementById('output');
     const sandbox = document.getElementById('sandbox');
+    const dashFrame = document.getElementById('dashFrame');
 
     document.addEventListener('click', (e) => {
-      const p = e.target.getAttribute('data-payload');
-      if (p) payloadInput.value = p;
+      const copyUrl = e.target.getAttribute('data-copy');
+      if (copyUrl) {
+        if (navigator.clipboard) navigator.clipboard.writeText(copyUrl);
+        e.target.textContent = 'Copied!';
+        setTimeout(() => { e.target.textContent = 'Copy URL'; }, 1500);
+      }
+      const presetSkill = e.target.getAttribute('data-skill');
+      const presetPayload = e.target.getAttribute('data-payload');
+      if (presetSkill && presetPayload) {
+        skillSelect.value = presetSkill;
+        payloadInput.value = presetPayload;
+      }
+    });
+
+    skillSelect.addEventListener('change', () => {
+      if (skillSelect.value === 'second-brain') {
+        payloadInput.value = '{"action":"dashboard"}';
+      } else {
+        payloadInput.value = '{"query":"latest linux kernel version"}';
+      }
     });
 
     runBtn.addEventListener('click', () => {
+      const skillName = skillSelect.value;
       const data = payloadInput.value;
       runBtn.disabled = true;
-      outputEl.textContent = 'Running Omni Web...';
+      dashFrame.style.display = 'none';
+      outputEl.textContent = 'Running ' + skillName + '...';
       sandbox.onload = async () => {
         try {
           const fn = sandbox.contentWindow && sandbox.contentWindow['ai_edge_gallery_get_result'];
@@ -209,6 +255,10 @@
           try {
             const parsed = JSON.parse(raw);
             outputEl.textContent = parsed.result || raw;
+            if (parsed.webview && parsed.webview.url) {
+              dashFrame.src = new URL('skills/' + encodeURIComponent(skillName) + '/assets/' + parsed.webview.url, baseHref).href;
+              dashFrame.style.display = 'block';
+            }
           } catch {
             outputEl.textContent = String(raw);
           }
@@ -218,7 +268,7 @@
           runBtn.disabled = false;
         }
       };
-      sandbox.src = new URL('skills/omni-web/scripts/index.html?t=' + Date.now(), baseHref).href;
+      sandbox.src = new URL('skills/' + encodeURIComponent(skillName) + '/scripts/index.html?t=' + Date.now(), baseHref).href;
     });
   </script>
 </body>
