@@ -26,7 +26,7 @@ https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/w
 
 ## How to turn on GitHub Pages
 
-1. Push this repository to GitHub (keep `.nojekyll`, `index.html`, and `.github/workflows/pages.yml`).
+1. Push this repository to GitHub (keep `.nojekyll` and `index.html` in the root).
 2. In your repository on GitHub, open **Settings &rarr; Pages**.
-3. Under **Build and deployment**, pick **GitHub Actions** (or **Deploy from a branch** with `main` and `/ (root)`).
+3. Under **Build and deployment**, pick **Deploy from a branch** with `main` and `/ (root)`.
 4. Once deployed, open `<your-pages-url>/skills/web-tools/SKILL.md` in a browser to verify raw markdown appears, then add `<your-pages-url>/skills/web-tools` in Google AI Edge Gallery (**Skills &rarr; + &rarr; Load skill from URL**).
