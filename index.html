@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gemma Skills — Omni Web, Second Brain, Grandmaster Chess &amp; Critical Thinker</title>
+  <title>Gemma Skills — Omni Web, Second Brain, Grandmaster Chess, Critical Thinker &amp; J.A.R.V.I.S.</title>
   <style>
     :root {
       --bg: #ffffff;
@@ -141,16 +141,20 @@
       <span>Atomic notes auto-sorted into PARA with 1-hop spreading-activation recall, contradiction updates, and auto-extracted focus tasks.</span>
     </div>
     <div class="card">
-      <strong>Second Brain — Habits, Quiz &amp; Cockpit</strong>
-      <span>Daily habit streaks, SM-2 spaced-repetition flashcards, decision matrices, self-evolving user rules, daily briefings, and an interactive Knowledge Graph.</span>
+      <strong>Second Brain — Habits, Export &amp; Cockpit</strong>
+      <span>Habit streaks, SM-2 flashcards, decision matrices, user rules, full JSON backup &amp; import, portable Other-LLM memory export (`.md`), and a Knowledge Graph.</span>
     </div>
     <div class="card">
       <strong>Grandmaster Chess — Survival Mode</strong>
-      <span>Full-rules alpha-beta + quiescence + PeSTO chess engine fighting for survival at full strength, paired with a tap-to-play interactive board card and eval bar.</span>
+      <span>Full-rules alpha-beta + quiescence + PeSTO chess engine fighting for survival at full strength, paired with a tap-to-play board card and `.pgn`/`.txt` match export.</span>
     </div>
     <div class="card">
       <strong>Critical Thinker — Logic &amp; Fact Audit</strong>
       <span>SCQA, 5 Whys, First Principles, Steelman counterarguments, Goodhart &amp; bias radar, Socratic coaching, and automatic live web fact lookup.</span>
+    </div>
+    <div class="card">
+      <strong>J.A.R.V.I.S. — Cognitive OS Persona</strong>
+      <span>Restructures how the model thinks—bottleneck triage, Plan A vs. Contingency B, proactive simulations, 4 protocol modes, and an interactive Stark Telemetry HUD.</span>
     </div>
   </div>
 
@@ -162,6 +166,7 @@
         <option value="second-brain">second-brain (100% Offline Cognitive Brain)</option>
         <option value="grandmaster-chess">grandmaster-chess (100% Offline Survival Engine)</option>
         <option value="critical-thinker">critical-thinker (Logic, Biases &amp; Live Fact Check)</option>
+        <option value="jarvis-persona">jarvis-persona (100% Offline J.A.R.V.I.S. Cognitive OS)</option>
       </select>
       <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
       <button id="runBtn" class="btn btn-primary" type="button">Run Skill</button>
@@ -177,14 +182,19 @@
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"Decide between localStorage vs IndexedDB for mobile"}'>Brain: Deep Think</button>
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"briefing"}'>Brain: Daily Briefing</button>
       <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Open Cockpit</button>
+      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"export","content":"export for other llm"}'>Brain: LLM Transfer Export</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"setup"}'>Chess: New Game (Ask Side)</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"white"}'>Chess: White (I Go 1st)</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"black"}'>Chess: Black (AI Goes 1st)</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"e4"}'>Chess: Play e4</button>
       <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"hint"}'>Chess: Engine Hint</button>
+      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"export"}'>Chess: Export PGN</button>
       <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}'>Think: Support Bonus Audit</button>
       <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should we make our product open source?","mode":"steelman"}'>Think: Open Source Steelman</button>
       <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should I quit my job to build an AI startup?","mode":"socratic"}'>Think: Socratic Coach</button>
+      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Activate Jarvis","protocol":"architect"}'>Jarvis: Activate OS</button>
+      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Our API is dropping 15% of requests under load","protocol":"tactical"}'>Jarvis: Tactical Stress-Test</button>
+      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Stand down Jarvis"}'>Jarvis: Stand Down</button>
     </div>
     <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
     <iframe id="dashFrame" sandbox="allow-scripts allow-same-origin"></iframe>
@@ -205,14 +215,14 @@
         title: 'Second Brain',
         badge: '100% Offline',
         badgeClass: 'pill pill-offline',
-        desc: 'Synaptic PARA memory, daily focus tasks, habit streaks, SM-2 spaced-repetition flashcards, contradiction updates, self-evolving user rules, decision matrices, briefings, and clickable Knowledge Graph.'
+        desc: 'Synaptic PARA memory, daily focus tasks, habit streaks, SM-2 flashcards, contradiction updates, self-evolving user rules, full dashboard JSON backup & import, standalone Other-LLM transfer export (.md), and clickable Knowledge Graph.'
       },
       {
         name: 'grandmaster-chess',
         title: 'Grandmaster Chess',
         badge: '100% Offline',
         badgeClass: 'pill pill-offline',
-        desc: 'Full-rules survival chess engine using opening theory, iterative-deepening Negamax alpha-beta pruning, quiescence search, and PeSTO evaluation—paired with a tap-to-play interactive board card.'
+        desc: 'Full-rules survival chess engine using opening theory, iterative-deepening Negamax alpha-beta pruning, quiescence search, and PeSTO evaluation—paired with a tap-to-play board card and .pgn/.txt match export.'
       },
       {
         name: 'critical-thinker',
@@ -220,6 +230,13 @@
         badge: 'Live Facts + Logic',
         badgeClass: 'pill',
         desc: 'SCQA framing, 5 Whys, First Principles, Steelman counterarguments, 12-month Pre-Mortems, cognitive bias & Goodhart radar, Socratic coaching, and automatic web fact verification.'
+      },
+      {
+        name: 'jarvis-persona',
+        title: 'J.A.R.V.I.S. Cognitive OS',
+        badge: '100% Offline',
+        badgeClass: 'pill pill-offline',
+        desc: 'Full cognitive overhaul persona: classifies domain & severity, isolates bottlenecks and single points of failure, pairs Plan A with Contingency B, runs proactive simulations, and renders a Stark Telemetry HUD card.'
       }
     ];
 
@@ -271,6 +288,8 @@
         payloadInput.value = '{"move":"setup"}';
       } else if (skillSelect.value === 'critical-thinker') {
         payloadInput.value = '{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}';
+      } else if (skillSelect.value === 'jarvis-persona') {
+        payloadInput.value = '{"input":"Activate Jarvis","protocol":"architect"}';
       } else {
         payloadInput.value = '{"query":"latest linux kernel version"}';
       }

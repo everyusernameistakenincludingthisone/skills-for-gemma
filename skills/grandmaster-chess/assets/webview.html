@@ -304,9 +304,33 @@
 
     .controls {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
     }
+    .export-box {
+      background: rgba(19, 26, 38, 0.98);
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 12px;
+      width: 92%;
+      max-width: 340px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.65);
+    }
+    .export-box h3 { margin: 0 0 6px; font-size: 13px; }
+    .export-pre {
+      background: #0b0f17;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #cbd5e1;
+      max-height: 120px;
+      overflow: auto;
+      white-space: pre-wrap;
+      margin: 0 0 8px;
+    }
+    .export-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
     .btn {
       font: inherit;
       font-size: 11px;
@@ -388,6 +412,18 @@
           </div>
         </div>
       </div>
+      <div class="promo-overlay" id="exportOverlay">
+        <div class="export-box">
+          <h3>Export Match Outcome</h3>
+          <pre class="export-pre" id="exportPreview"></pre>
+          <div class="export-actions">
+            <button class="btn btn-accent" id="dlPgnBtn" type="button">Download .PGN</button>
+            <button class="btn" id="dlTxtBtn" type="button">Download .TXT</button>
+            <button class="btn" id="copyPgnBtn" type="button">Copy PGN</button>
+            <button class="btn" id="closeExportBtn" type="button">Close</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="player-strip">
@@ -398,10 +434,11 @@
     <div class="status-line" id="statusLine">Your turn — tap a piece to play.</div>
 
     <div class="controls">
-      <button class="btn btn-accent" id="btnNew" type="button">New Game</button>
+      <button class="btn btn-accent" id="btnNew" type="button">New</button>
       <button class="btn" id="btnFlip" type="button">Flip</button>
       <button class="btn" id="btnUndo" type="button">Undo</button>
       <button class="btn" id="btnHint" type="button">Hint</button>
+      <button class="btn" id="btnExport" type="button">Export</button>
     </div>
 
     <div class="moves-strip" id="movesStrip">No moves yet.</div>
@@ -1191,6 +1228,86 @@
         statusLineEl.textContent = 'Engine Hint: ' + moveToSAN(pos, hint.move) + ' (' + moveToUCI(hint.move) + ')';
         render();
       }
+    };
+
+    function buildMatchExport() {
+      const pos = parseFEN(game.fen);
+      const st = gameStatus(pos);
+      let resToken = '*';
+      let verdict = 'Match in progress';
+      if (st.over) {
+        if (st.outcome === 'checkmate') {
+          resToken = st.winner === 1 ? '1-0' : '0-1';
+          verdict = st.winner === game.aiSide ? 'CHECKMATE — AI Engine Survived' : 'CHECKMATE — AI Engine Deleted (You Won!)';
+        } else {
+          resToken = '1/2-1/2';
+          verdict = 'Draw (' + st.outcome + ')';
+        }
+      }
+      const whiteName = game.aiSide === 1 ? 'Grandmaster AI (Max Power)' : 'Human Player';
+      const blackName = game.aiSide === -1 ? 'Grandmaster AI (Max Power)' : 'Human Player';
+      const pairs = [];
+      for (let i = 0; i < game.sanHistory.length; i += 2) {
+        pairs.push((Math.floor(i / 2) + 1) + '. ' + game.sanHistory[i] + (game.sanHistory[i + 1] ? ' ' + game.sanHistory[i + 1] : ''));
+      }
+      const moveText = pairs.join(' ');
+      const pgn =
+        '[Event "Grandmaster Chess — Survival Mode"]\n' +
+        '[Site "Google AI Edge Gallery"]\n' +
+        '[Date "' + new Date().toISOString().slice(0, 10) + '"]\n' +
+        '[White "' + whiteName + '"]\n' +
+        '[Black "' + blackName + '"]\n' +
+        '[Result "' + resToken + '"]\n' +
+        '[Termination "' + verdict + '"]\n' +
+        '[FEN "' + game.fen + '"]\n\n' +
+        (moveText ? moveText + ' ' : '') + resToken + '\n';
+      const whiteEval = ((game.evalCp * game.aiSide) / 100).toFixed(2);
+      const txt =
+        'GRANDMASTER CHESS — MATCH OUTCOME REPORT\n' +
+        'Outcome: ' + verdict + '\n' +
+        'White: ' + whiteName + ' | Black: ' + blackName + '\n' +
+        'Eval (White perspective): ' + whiteEval + ' | Depth: ' + (game.depth || 0) + ' | Nodes: ' + (game.nodes || 0) + '\n' +
+        'Final FEN: ' + game.fen + '\n\n' +
+        'Moves:\n' + (moveText || '(No moves played yet)') + '\n\n' +
+        'PGN:\n' + pgn;
+      return { pgn, txt };
+    }
+
+    function triggerDownload(filename, content, mime) {
+      try {
+        const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 400);
+      } catch (e) {}
+    }
+
+    const exportOverlay = document.getElementById('exportOverlay');
+    const exportPreview = document.getElementById('exportPreview');
+    document.getElementById('btnExport').onclick = () => {
+      const ex = buildMatchExport();
+      exportPreview.textContent = ex.pgn;
+      exportOverlay.classList.add('open');
+    };
+    document.getElementById('closeExportBtn').onclick = () => exportOverlay.classList.remove('open');
+    document.getElementById('dlPgnBtn').onclick = () => {
+      const ex = buildMatchExport();
+      triggerDownload('grandmaster-chess-' + new Date().toISOString().slice(0, 10) + '.pgn', ex.pgn, 'application/x-chess-pgn');
+    };
+    document.getElementById('dlTxtBtn').onclick = () => {
+      const ex = buildMatchExport();
+      triggerDownload('grandmaster-chess-outcome-' + new Date().toISOString().slice(0, 10) + '.txt', ex.txt, 'text/plain;charset=utf-8');
+    };
+    document.getElementById('copyPgnBtn').onclick = () => {
+      const ex = buildMatchExport();
+      if (navigator.clipboard) navigator.clipboard.writeText(ex.pgn);
+      const b = document.getElementById('copyPgnBtn');
+      b.textContent = 'Copied!';
+      setTimeout(() => { b.textContent = 'Copy PGN'; }, 1400);
     };
 
     loadInitialGame();

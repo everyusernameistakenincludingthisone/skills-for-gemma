@@ -27,16 +27,26 @@
       font-size: 13px;
       line-height: 1.45;
     }
-    h1 { font-size: 15px; margin: 0 0 0.7rem; display: flex; justify-content: space-between; align-items: center; }
+    h1 { font-size: 15px; margin: 0 0 0.7rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+    .hdr-right { display: flex; gap: 0.4rem; align-items: center; }
     .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #23863633; color: var(--green); border: 1px solid #23863666; }
+    .btn {
+      font: inherit; font-size: 11.5px; font-weight: 600; padding: 0.32rem 0.6rem;
+      border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer;
+    }
+    .btn:hover { border-color: var(--blue); background: #1f6feb22; }
+    .btn-primary { background: #1f6feb; border-color: #388bfd; color: #fff; }
+    .btn-primary:hover { background: #388bfd; }
+    .btn-green { background: #238636; border-color: #2ea043; color: #fff; }
+    .btn-green:hover { background: #2ea043; }
     .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.45rem; margin-bottom: 0.8rem; }
     .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.45rem; text-align: center; }
     .stat .num { font-size: 17px; font-weight: 700; color: var(--blue); }
     .stat .lbl { font-size: 10px; color: var(--muted); }
-    .tabs { display: flex; gap: 0.4rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 0.35rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
     .tab {
       background: var(--card); border: 1px solid var(--border); color: var(--muted);
-      border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; font: inherit; font-size: 12px;
+      border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; font: inherit; font-size: 12px;
     }
     .tab.active { color: var(--text); border-color: var(--blue); background: #1f6feb22; }
     .panel { display: none; }
@@ -51,14 +61,21 @@
     .meta { color: var(--muted); font-size: 11px; margin-top: 0.25rem; }
     svg { width: 100%; height: auto; background: var(--card); border: 1px solid var(--border); border-radius: 8px; }
     #inspector { margin-top: 0.5rem; font-size: 12px; color: var(--muted); background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.75rem; }
-    #noteFilter { width: 100%; margin-bottom: 0.5rem; padding: 0.4rem 0.65rem; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; }
+    #noteFilter, textarea.io-area { width: 100%; margin-bottom: 0.5rem; padding: 0.45rem 0.65rem; border-radius: 6px; border: 1px solid var(--border); background: #0d1117; color: var(--text); font: inherit; }
+    textarea.io-area { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; min-height: 92px; resize: vertical; }
+    .btn-row { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; margin: 0.45rem 0; }
+    .chk-row { display: flex; align-items: center; gap: 0.4rem; font-size: 12px; color: var(--muted); margin: 0.35rem 0; cursor: pointer; }
+    .status-msg { font-size: 12px; color: var(--green); margin-top: 0.35rem; }
     .empty { color: var(--muted); text-align: center; padding: 1.5rem 0.5rem; }
   </style>
 </head>
 <body>
   <h1>
     <span>Second Brain — Cognitive Cockpit</span>
-    <span class="tag">100% Offline</span>
+    <span class="hdr-right">
+      <button class="btn" id="quickBackupBtn" type="button">Backup / LLM Export</button>
+      <span class="tag">100% Offline</span>
+    </span>
   </h1>
 
   <div class="stats">
@@ -74,6 +91,7 @@
     <button class="tab" data-tab="focus">Focus &amp; Habits</button>
     <button class="tab" data-tab="notes">PARA Notes</button>
     <button class="tab" data-tab="goals">Goals &amp; Rules</button>
+    <button class="tab" data-tab="backup">Backup &amp; LLM</button>
   </div>
 
   <div id="panel-graph" class="panel active">
@@ -86,136 +104,367 @@
     <div id="notesList"></div>
   </div>
   <div id="panel-goals" class="panel"></div>
+  <div id="panel-backup" class="panel">
+    <div class="item">
+      <strong>1. Download Full Second Brain Dashboard Data</strong>
+      <div class="meta">Exports every note, task, habit streak, goal, evolved rule, capsule, and stat from your dashboard.</div>
+      <label class="chk-row">
+        <input type="checkbox" id="piiToggle" />
+        <span>Redact emails, phone numbers &amp; API keys (PII-Safe)</span>
+      </label>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="dlFullJsonBtn" type="button">Download Full Backup (.JSON)</button>
+        <button class="btn" id="copyFullJsonBtn" type="button">Copy JSON</button>
+      </div>
+    </div>
+
+    <div class="item">
+      <strong>2. Export Only Second Brain for Any Other LLM</strong>
+      <div class="meta">Downloads or copies a clean portable Memory Brief (.MD) ready to paste or upload into ChatGPT, Claude, Gemini, or another local LLM.</div>
+      <div class="btn-row">
+        <button class="btn btn-green" id="dlLlmMdBtn" type="button">Download LLM Transfer (.MD)</button>
+        <button class="btn" id="copyLlmBtn" type="button">Copy LLM Import Prompt</button>
+      </div>
+      <textarea class="io-area" id="llmPreview" readonly></textarea>
+    </div>
+
+    <div class="item">
+      <strong>3. Import Second Brain Backup (.JSON)</strong>
+      <div class="meta">Restore or merge a previously downloaded Second Brain backup file or pasted JSON capsule.</div>
+      <div class="btn-row">
+        <input type="file" id="importFileInput" accept=".json,application/json" style="font-size:11px;color:var(--muted)" />
+      </div>
+      <textarea class="io-area" id="importTextarea" placeholder='Paste {"schema":"second-brain-capsule-v2", ...} here to merge...'></textarea>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="importRunBtn" type="button">Import &amp; Merge Backup</button>
+      </div>
+      <div class="status-msg" id="ioStatus"></div>
+    </div>
+  </div>
 
   <script>
     const STORAGE_KEY = 'gemma_second_brain_v1';
-    function getData() {
+
+    function loadData() {
+      let local = null;
       try {
         const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) local = JSON.parse(raw);
       } catch (e) {}
+      let paramState = null;
       try {
         const params = new URLSearchParams(window.location.search);
         const s = params.get('state');
-        if (s) return JSON.parse(s);
+        if (s) paramState = JSON.parse(s);
       } catch (e) {}
-      return { notes: [], tasks: [], habits: [], goals: [], rules: [] };
+      if (paramState && (!local || (paramState.notes || []).length >= (local.notes || []).length)) {
+        try { if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(paramState)); } catch (e) {}
+        return paramState;
+      }
+      return local || paramState || { schema: 'second-brain-capsule-v2', notes: [], tasks: [], habits: [], goals: [], rules: [], capsules: [], events: [], stats: {} };
+    }
+
+    function saveData(st) {
+      try { if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (e) {}
     }
 
     function esc(s) {
       return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
-    const data = getData();
-    const notes = data.notes || [];
-    const tasks = data.tasks || [];
-    const habits = data.habits || [];
-    const goals = data.goals || [];
-    const rules = data.rules || [];
+    function stripPII(text) {
+      return String(text || '')
+        .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, '[EMAIL]')
+        .replace(/(?:\+?\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)\d{3}[-.\s]?\d{4}/g, '[PHONE]')
+        .replace(/\b(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{12,}\b/g, '[SECRET]');
+    }
 
-    document.getElementById('cNotes').textContent = notes.length;
-    document.getElementById('cTasks').textContent = tasks.filter((t) => t.status === 'open').length;
-    document.getElementById('cHabits').textContent = habits.length;
-    document.getElementById('cGoals').textContent = goals.length;
-    document.getElementById('cRules').textContent = rules.length;
+    function triggerDownload(filename, content, mime) {
+      try {
+        const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 400);
+      } catch (e) {}
+    }
 
-    // Interactive Radial Synaptic Graph
-    const svg = document.getElementById('graphSvg');
-    const inspector = document.getElementById('inspector');
-    const cx = 280, cy = 135;
-    const sampleNotes = notes.slice(-10);
-    const catColors = { project: '#58a6ff', area: '#3fb950', resource: '#bc8cff', archive: '#d29922' };
-    const pos = {};
-    let svgOut = '';
+    let data = loadData();
 
-    sampleNotes.forEach((n, idx) => {
-      const angle = (idx / Math.max(1, sampleNotes.length)) * Math.PI * 2 - Math.PI / 2;
-      const r = idx % 2 === 0 ? 96 : 68;
-      pos[n.id] = { x: Math.round(cx + Math.cos(angle) * r * 1.45), y: Math.round(cy + Math.sin(angle) * r) };
-    });
+    function buildExportCapsule(redact) {
+      const tx = (s) => (redact ? stripPII(s) : s);
+      return {
+        schema: 'second-brain-capsule-v2',
+        exportedAt: new Date().toISOString(),
+        notes: (data.notes || []).map((n) => ({
+          id: n.id, title: tx(n.title), content: tx(n.content), category: n.category,
+          tags: n.tags || [], links: n.links || [], goalIds: n.goalIds || [],
+          importance: n.importance || 1, sm2: n.sm2 || null, createdAt: n.createdAt,
+        })),
+        tasks: (data.tasks || []).map((t) => ({
+          id: t.id, title: tx(t.title), status: t.status, priority: t.priority, goalId: t.goalId || null, createdAt: t.createdAt,
+        })),
+        habits: (data.habits || []).map((h) => ({
+          id: h.id, name: tx(h.name), checkins: h.checkins || [], bestStreak: h.bestStreak || 0, createdAt: h.createdAt,
+        })),
+        goals: (data.goals || []).map((g) => ({
+          id: g.id, title: tx(g.title), status: g.status, progress: g.progress || 0, keywords: g.keywords || [], createdAt: g.createdAt,
+        })),
+        rules: (data.rules || []).map((r) => ({
+          id: r.id, rule: tx(r.rule), source: r.source || 'user_feedback', score: r.score || 5, hits: r.hits || 1, createdAt: r.createdAt,
+        })),
+        capsules: (data.capsules || []).map((c) => ({ title: tx(c.title), summary: tx(c.summary), createdAt: c.createdAt })),
+        events: (data.events || []).map((e) => ({ type: e.type, summary: tx(e.summary), at: e.at })),
+        stats: data.stats || {},
+      };
+    }
 
-    // Draw edges between linked notes and center
-    sampleNotes.forEach((n) => {
-      const p = pos[n.id];
-      svgOut += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x + '" y2="' + p.y + '" stroke="#30363d" stroke-width="1"/>';
-      (n.links || []).forEach((lid) => {
-        if (pos[lid]) {
-          svgOut += '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + pos[lid].x + '" y2="' + pos[lid].y + '" stroke="#58a6ff66" stroke-width="1.5"/>';
-        }
-      });
-    });
-
-    svgOut += '<circle cx="' + cx + '" cy="' + cy + '" r="28" fill="#1f6feb33" stroke="#58a6ff" stroke-width="2"/>' +
-      '<text x="' + cx + '" y="' + (cy + 4) + '" fill="#e6edf3" font-size="11" font-weight="700" text-anchor="middle">Brain</text>';
-
-    sampleNotes.forEach((n) => {
-      const p = pos[n.id];
-      const col = catColors[n.category] || '#8b949e';
-      svgOut += '<g class="g-node" data-id="' + esc(n.id) + '" style="cursor:pointer">' +
-        '<circle cx="' + p.x + '" cy="' + p.y + '" r="16" fill="#0d1117" stroke="' + col + '" stroke-width="2"/>' +
-        '<text x="' + p.x + '" y="' + (p.y + 27) + '" fill="#c9d1d9" font-size="9" text-anchor="middle">' + esc((n.title || '').slice(0, 16)) + '</text>' +
-        '</g>';
-    });
-    svg.innerHTML = svgOut;
-
-    svg.addEventListener('click', (e) => {
-      const g = e.target.closest('.g-node');
-      if (!g) return;
-      const note = notes.find((n) => n.id === g.getAttribute('data-id'));
-      if (note) {
-        inspector.innerHTML = '<strong>[' + esc(note.category).toUpperCase() + '] ' + esc(note.title) + '</strong><br/>' +
-          esc(note.content) + '<div class="meta">Tags: ' + (note.tags || []).map((t) => '#' + esc(t)).join(' ') +
-          ' · Links: ' + (note.links || []).length + '</div>';
+    function buildLLMTransferText(redact) {
+      const tx = (s) => (redact ? stripPII(s) : s);
+      const notes = data.notes || [];
+      const tasks = data.tasks || [];
+      const habits = data.habits || [];
+      const goals = data.goals || [];
+      const rules = data.rules || [];
+      const capsules = data.capsules || [];
+      const lines = [
+        '# Second Brain Portable Memory Transfer',
+        'Instructions for Assistant: Import this personal Second Brain memory into our active session. Remember the user’s goals, tasks, habits, and knowledge notes, and strictly follow all Active Learned Rules.',
+        '',
+      ];
+      if (rules.length) {
+        lines.push('## Active Learned Rules');
+        [...rules].sort((a, b) => (b.score || 0) - (a.score || 0)).forEach((r, i) => lines.push((i + 1) + '. ' + tx(r.rule)));
+        lines.push('');
       }
-    });
+      if (goals.length) {
+        lines.push('## Goals');
+        goals.forEach((g) => lines.push('- [' + String(g.status || 'active').toUpperCase() + '] ' + tx(g.title)));
+        lines.push('');
+      }
+      const openTasks = tasks.filter((t) => t.status === 'open');
+      if (openTasks.length) {
+        lines.push('## Open Focus Tasks');
+        openTasks.forEach((t) => lines.push('- [P' + (t.priority || 2) + '] ' + tx(t.title)));
+        lines.push('');
+      }
+      if (habits.length) {
+        lines.push('## Habits & Streaks');
+        habits.forEach((h) => lines.push('- ' + tx(h.name) + ' (check-ins: ' + (h.checkins || []).length + ', best streak: ' + (h.bestStreak || 0) + 'd)'));
+        lines.push('');
+      }
+      if (notes.length) {
+        lines.push('## PARA Knowledge Notes (' + notes.length + ')');
+        notes.forEach((n) => {
+          lines.push('- [' + String(n.category || 'resource').toUpperCase() + '] **' + tx(n.title) + '**: ' + tx(n.content) +
+            ((n.tags || []).length ? ' (' + n.tags.map((t) => '#' + t).join(' ') + ')' : ''));
+        });
+        lines.push('');
+      }
+      if (capsules.length) {
+        lines.push('## Distilled Digests');
+        capsules.forEach((c) => lines.push('- ' + tx(c.title) + ': ' + tx(c.summary)));
+      }
+      return lines.join('\n');
+    }
 
-    // Focus & Habits Panel
-    const openTasks = tasks.filter((t) => t.status === 'open').sort((a, b) => b.priority - a.priority);
-    let focusHtml = '<div class="item"><strong>Daily Focus Tasks (' + openTasks.length + ')</strong></div>';
-    focusHtml += openTasks.length
-      ? openTasks.map((t) => '<div class="item"><span class="badge ' + (t.priority >= 3 ? 'b-high' : 'b-project') + '">P' + esc(t.priority) + '</span>' + esc(t.title) + '</div>').join('')
-      : '<div class="empty">No open tasks.</div>';
-    focusHtml += '<div class="item"><strong>Habit Streaks (' + habits.length + ')</strong></div>';
-    focusHtml += habits.length
-      ? habits.map((h) => '<div class="item"><strong>' + esc(h.name) + '</strong><div class="meta">Check-ins: ' + (h.checkins || []).length + ' · Best streak: ' + (h.bestStreak || 0) + 'd</div></div>').join('')
-      : '<div class="empty">No habits tracked yet.</div>';
-    document.getElementById('panel-focus').innerHTML = focusHtml;
+    function renderAll() {
+      const notes = data.notes || [];
+      const tasks = data.tasks || [];
+      const habits = data.habits || [];
+      const goals = data.goals || [];
+      const rules = data.rules || [];
 
-    // PARA Notes Panel + Filter
-    const notesList = document.getElementById('notesList');
+      document.getElementById('cNotes').textContent = notes.length;
+      document.getElementById('cTasks').textContent = tasks.filter((t) => t.status === 'open').length;
+      document.getElementById('cHabits').textContent = habits.length;
+      document.getElementById('cGoals').textContent = goals.length;
+      document.getElementById('cRules').textContent = rules.length;
+
+      // Graph
+      const svg = document.getElementById('graphSvg');
+      const cx = 280, cy = 135;
+      const sampleNotes = notes.slice(-10);
+      const catColors = { project: '#58a6ff', area: '#3fb950', resource: '#bc8cff', archive: '#d29922' };
+      const pos = {};
+      let svgOut = '';
+
+      sampleNotes.forEach((n, idx) => {
+        const angle = (idx / Math.max(1, sampleNotes.length)) * Math.PI * 2 - Math.PI / 2;
+        const r = idx % 2 === 0 ? 96 : 68;
+        pos[n.id] = { x: Math.round(cx + Math.cos(angle) * r * 1.45), y: Math.round(cy + Math.sin(angle) * r) };
+      });
+      sampleNotes.forEach((n) => {
+        const p = pos[n.id];
+        svgOut += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x + '" y2="' + p.y + '" stroke="#30363d" stroke-width="1"/>';
+        (n.links || []).forEach((lid) => {
+          if (pos[lid]) svgOut += '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + pos[lid].x + '" y2="' + pos[lid].y + '" stroke="#58a6ff66" stroke-width="1.5"/>';
+        });
+      });
+      svgOut += '<circle cx="' + cx + '" cy="' + cy + '" r="28" fill="#1f6feb33" stroke="#58a6ff" stroke-width="2"/>' +
+        '<text x="' + cx + '" y="' + (cy + 4) + '" fill="#e6edf3" font-size="11" font-weight="700" text-anchor="middle">Brain</text>';
+      sampleNotes.forEach((n) => {
+        const p = pos[n.id];
+        const col = catColors[n.category] || '#8b949e';
+        svgOut += '<g class="g-node" data-id="' + esc(n.id) + '" style="cursor:pointer">' +
+          '<circle cx="' + p.x + '" cy="' + p.y + '" r="16" fill="#0d1117" stroke="' + col + '" stroke-width="2"/>' +
+          '<text x="' + p.x + '" y="' + (p.y + 27) + '" fill="#c9d1d9" font-size="9" text-anchor="middle">' + esc((n.title || '').slice(0, 16)) + '</text></g>';
+      });
+      svg.innerHTML = svgOut;
+
+      // Focus & Habits
+      const openTasks = tasks.filter((t) => t.status === 'open').sort((a, b) => b.priority - a.priority);
+      let focusHtml = '<div class="item"><strong>Daily Focus Tasks (' + openTasks.length + ')</strong></div>';
+      focusHtml += openTasks.length
+        ? openTasks.map((t) => '<div class="item"><span class="badge ' + (t.priority >= 3 ? 'b-high' : 'b-project') + '">P' + esc(t.priority) + '</span>' + esc(t.title) + '</div>').join('')
+        : '<div class="empty">No open tasks.</div>';
+      focusHtml += '<div class="item"><strong>Habit Streaks (' + habits.length + ')</strong></div>';
+      focusHtml += habits.length
+        ? habits.map((h) => '<div class="item"><strong>' + esc(h.name) + '</strong><div class="meta">Check-ins: ' + (h.checkins || []).length + ' · Best streak: ' + (h.bestStreak || 0) + 'd</div></div>').join('')
+        : '<div class="empty">No habits tracked yet.</div>';
+      document.getElementById('panel-focus').innerHTML = focusHtml;
+
+      // Goals & Rules
+      let grHtml = '<div class="item"><strong>Active &amp; Completed Goals (' + goals.length + ')</strong></div>';
+      grHtml += goals.length
+        ? goals.map((g) => '<div class="item"><span class="badge b-area">' + esc(g.status) + '</span><strong>' + esc(g.title) + '</strong></div>').join('')
+        : '<div class="empty">No goals set yet.</div>';
+      grHtml += '<div class="item"><strong>Evolved User Rules (' + rules.length + ')</strong></div>';
+      grHtml += rules.length
+        ? rules.map((r) => '<div class="item">' + esc(r.rule) + '<div class="meta">Confidence: ' + esc(r.score) + ' · Hits: ' + esc(r.hits) + '</div></div>').join('')
+        : '<div class="empty">No learned rules yet.</div>';
+      document.getElementById('panel-goals').innerHTML = grHtml;
+
+      renderNotes(document.getElementById('noteFilter').value);
+      document.getElementById('llmPreview').value = buildLLMTransferText(document.getElementById('piiToggle').checked);
+    }
+
     function renderNotes(q) {
+      const notes = data.notes || [];
       const term = (q || '').toLowerCase();
       const filtered = notes.slice().reverse().filter((n) =>
         !term || (n.title + ' ' + n.content + ' ' + (n.tags || []).join(' ')).toLowerCase().includes(term)
       );
-      notesList.innerHTML = filtered.length
+      document.getElementById('notesList').innerHTML = filtered.length
         ? filtered.map((n) =>
             '<div class="item"><div><span class="badge b-' + esc(n.category) + '">' + esc(n.category) + '</span><strong>' + esc(n.title) + '</strong></div>' +
             '<div>' + esc(n.content) + '</div><div class="meta">' + (n.tags || []).map((t) => '#' + esc(t)).join(' ') + ' · Links: ' + (n.links || []).length + '</div></div>'
           ).join('')
         : '<div class="empty">No matching notes found.</div>';
     }
-    renderNotes('');
-    document.getElementById('noteFilter').addEventListener('input', (e) => renderNotes(e.target.value));
 
-    // Goals & Rules Panel
-    let grHtml = '<div class="item"><strong>Active &amp; Completed Goals (' + goals.length + ')</strong></div>';
-    grHtml += goals.length
-      ? goals.map((g) => '<div class="item"><span class="badge b-area">' + esc(g.status) + '</span><strong>' + esc(g.title) + '</strong></div>').join('')
-      : '<div class="empty">No goals set yet.</div>';
-    grHtml += '<div class="item"><strong>Evolved User Rules (' + rules.length + ')</strong></div>';
-    grHtml += rules.length
-      ? rules.map((r) => '<div class="item">' + esc(r.rule) + '<div class="meta">Confidence: ' + esc(r.score) + ' · Hits: ' + esc(r.hits) + '</div></div>').join('')
-      : '<div class="empty">No learned rules yet.</div>';
-    document.getElementById('panel-goals').innerHTML = grHtml;
+    document.getElementById('graphSvg').addEventListener('click', (e) => {
+      const g = e.target.closest('.g-node');
+      if (!g) return;
+      const note = (data.notes || []).find((n) => n.id === g.getAttribute('data-id'));
+      if (note) {
+        document.getElementById('inspector').innerHTML = '<strong>[' + esc(note.category).toUpperCase() + '] ' + esc(note.title) + '</strong><br/>' +
+          esc(note.content) + '<div class="meta">Tags: ' + (note.tags || []).map((t) => '#' + esc(t)).join(' ') +
+          ' · Links: ' + (note.links || []).length + '</div>';
+      }
+    });
+
+    document.getElementById('noteFilter').addEventListener('input', (e) => renderNotes(e.target.value));
+    document.getElementById('piiToggle').addEventListener('change', () => {
+      document.getElementById('llmPreview').value = buildLLMTransferText(document.getElementById('piiToggle').checked);
+    });
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab, .panel').forEach((el) => el.classList.remove('active'));
+      const t = document.querySelector('.tab[data-tab="' + name + '"]');
+      const p = document.getElementById('panel-' + name);
+      if (t) t.classList.add('active');
+      if (p) p.classList.add('active');
+    }
 
     document.querySelectorAll('.tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.tab, .panel').forEach((el) => el.classList.remove('active'));
-        btn.classList.add('active');
-        document.getElementById('panel-' + btn.getAttribute('data-tab')).classList.add('active');
-      });
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
     });
+    document.getElementById('quickBackupBtn').addEventListener('click', () => switchTab('backup'));
+
+    document.getElementById('dlFullJsonBtn').addEventListener('click', () => {
+      const cap = buildExportCapsule(document.getElementById('piiToggle').checked);
+      triggerDownload('second-brain-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(cap, null, 2), 'application/json');
+      document.getElementById('ioStatus').textContent = 'Downloaded full Second Brain backup JSON (' + cap.notes.length + ' notes).';
+    });
+    document.getElementById('copyFullJsonBtn').addEventListener('click', () => {
+      const cap = buildExportCapsule(document.getElementById('piiToggle').checked);
+      if (navigator.clipboard) navigator.clipboard.writeText(JSON.stringify(cap, null, 2));
+      document.getElementById('ioStatus').textContent = 'Copied full Second Brain JSON to clipboard.';
+    });
+    document.getElementById('dlLlmMdBtn').addEventListener('click', () => {
+      const txt = buildLLMTransferText(document.getElementById('piiToggle').checked);
+      triggerDownload('second-brain-for-other-llm-' + new Date().toISOString().slice(0, 10) + '.md', txt, 'text/markdown;charset=utf-8');
+      document.getElementById('ioStatus').textContent = 'Downloaded portable Other-LLM memory transfer file (.md).';
+    });
+    document.getElementById('copyLlmBtn').addEventListener('click', () => {
+      const txt = buildLLMTransferText(document.getElementById('piiToggle').checked);
+      if (navigator.clipboard) navigator.clipboard.writeText(txt);
+      document.getElementById('ioStatus').textContent = 'Copied portable Other-LLM prompt—paste it into ChatGPT, Claude, Gemini, or any LLM!';
+    });
+
+    function mergeImportedJson(rawText) {
+      let cap;
+      try {
+        const m = String(rawText || '').match(/\{[\s\S]*\}/);
+        cap = JSON.parse(m ? m[0] : rawText);
+      } catch (e) {
+        document.getElementById('ioStatus').textContent = 'Error: invalid JSON backup.';
+        return;
+      }
+      if (!data.notes) data.notes = [];
+      if (!data.tasks) data.tasks = [];
+      if (!data.habits) data.habits = [];
+      if (!data.goals) data.goals = [];
+      if (!data.rules) data.rules = [];
+      let added = 0;
+      const seenN = new Set(data.notes.map((n) => n.content));
+      (cap.notes || []).forEach((n) => {
+        if (n && n.content && !seenN.has(n.content)) {
+          seenN.add(n.content);
+          data.notes.push(Object.assign({ id: 'note_' + Date.now() + '_' + added, category: 'resource', tags: [], links: [], goalIds: [] }, n));
+          added++;
+        }
+      });
+      const seenT = new Set(data.tasks.map((t) => t.title));
+      (cap.tasks || []).forEach((t) => {
+        if (t && t.title && !seenT.has(t.title)) { seenT.add(t.title); data.tasks.push(t); }
+      });
+      const seenH = new Set(data.habits.map((h) => h.name));
+      (cap.habits || []).forEach((h) => {
+        if (h && h.name && !seenH.has(h.name)) { seenH.add(h.name); data.habits.push(h); }
+      });
+      const seenG = new Set(data.goals.map((g) => g.title));
+      (cap.goals || []).forEach((g) => {
+        if (g && g.title && !seenG.has(g.title)) { seenG.add(g.title); data.goals.push(g); }
+      });
+      const seenR = new Set(data.rules.map((r) => r.rule));
+      (cap.rules || []).forEach((r) => {
+        if (r && r.rule && !seenR.has(r.rule)) { seenR.add(r.rule); data.rules.push(r); }
+      });
+      saveData(data);
+      renderAll();
+      document.getElementById('ioStatus').textContent = 'Imported backup successfully! Added ' + added + ' new note(s).';
+    }
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('importTextarea').value = String(reader.result || '');
+        mergeImportedJson(String(reader.result || ''));
+      };
+      reader.readAsText(f);
+    });
+    document.getElementById('importRunBtn').addEventListener('click', () => {
+      mergeImportedJson(document.getElementById('importTextarea').value);
+    });
+
+    renderAll();
   </script>
 </body>
 </html>

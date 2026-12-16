@@ -722,12 +722,49 @@
       };
     }
 
+    if (/\b(export|download|pgn|outcome|save game)\b/.test(low)) {
+      const posNow = parseFEN(game.fen);
+      const stNow = gameStatus(posNow);
+      let resToken = '*';
+      let term = 'Game in progress';
+      if (stNow.over) {
+        if (stNow.outcome === 'checkmate') {
+          resToken = stNow.winner === 1 ? '1-0' : '0-1';
+          term = stNow.winner === game.aiSide ? 'Checkmate — AI Survived' : 'Checkmate — User Defeated AI';
+        } else {
+          resToken = '1/2-1/2';
+          term = 'Draw (' + stNow.outcome + ')';
+        }
+      }
+      const whiteName = game.aiSide === 1 ? 'Grandmaster AI (Max Power)' : 'Human Player';
+      const blackName = game.aiSide === -1 ? 'Grandmaster AI (Max Power)' : 'Human Player';
+      const pairs = [];
+      for (let i = 0; i < (game.sanHistory || []).length; i += 2) {
+        pairs.push((Math.floor(i / 2) + 1) + '. ' + game.sanHistory[i] + (game.sanHistory[i + 1] ? ' ' + game.sanHistory[i + 1] : ''));
+      }
+      const pgn =
+        '[Event "Grandmaster Chess — Survival Mode"]\n' +
+        '[Site "Google AI Edge Gallery"]\n' +
+        '[Date "' + new Date().toISOString().slice(0, 10) + '"]\n' +
+        '[White "' + whiteName + '"]\n' +
+        '[Black "' + blackName + '"]\n' +
+        '[Result "' + resToken + '"]\n' +
+        '[Termination "' + term + '"]\n' +
+        '[FEN "' + game.fen + '"]\n\n' +
+        (pairs.length ? pairs.join(' ') + ' ' : '') + resToken;
+      return {
+        result: 'Match Outcome & Portable PGN (' + term + '):\n\n```pgn\n' + pgn + '\n```\n\n' +
+          'You can also tap "Export" on the interactive chess card to download the .pgn or .txt match outcome file.',
+        webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 },
+      };
+    }
+
     if (/\bresign\b/.test(low)) {
       const prev = Object.assign({}, game, { awaitingSetup: false });
       game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
       saveGame(game);
       return {
-        result: 'You resigned! The AI claims victory and survives. Say "play chess" anytime for a rematch.',
+        result: 'You resigned! The AI claims victory and survives. Say "play chess" anytime for a rematch (or tap Export on the card to save the game outcome).',
         webview: { url: formatWebviewUrl(prev, 'done'), aspectRatio: 0.82 },
       };
     }

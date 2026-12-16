@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>J.A.R.V.I.S. — Cognitive OS HUD</title>
+  <style>
+    :root {
+      --bg: #040812;
+      --panel: #0a1222;
+      --card: #0f1a2e;
+      --border: #1e3554;
+      --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.16);
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --emerald: #10b981;
+      --text: #e2f1ff;
+      --muted: #84a0be;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 50% -20%, #0d213d 0%, var(--bg) 62%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .hud {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .top-bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.08);
+    }
+    .arc-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .arc-ring {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2.5px solid var(--cyan);
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.55), inset 0 0 8px rgba(56, 189, 248, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      position: relative;
+      animation: pulseArc 2.4s infinite ease-in-out;
+    }
+    .arc-ring::after {
+      content: '';
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #e0f2fe 0%, var(--cyan) 65%, transparent 100%);
+    }
+    .arc-ring.standby {
+      border-color: var(--muted);
+      box-shadow: none;
+      animation: none;
+      opacity: 0.5;
+    }
+    @keyframes pulseArc {
+      0%, 100% { box-shadow: 0 0 10px rgba(56, 189, 248, 0.45), inset 0 0 7px rgba(56, 189, 248, 0.35); }
+      50% { box-shadow: 0 0 18px rgba(56, 189, 248, 0.85), inset 0 0 12px rgba(56, 189, 248, 0.7); }
+    }
+    .hud-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+    }
+    .hud-sub {
+      font-size: 10.5px;
+      color: var(--muted);
+    }
+    .sev-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--cyan);
+      background: var(--cyan-dim);
+      color: var(--cyan);
+      white-space: nowrap;
+    }
+    .sev-pill.ELEVATED { border-color: var(--amber); background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .sev-pill.CRITICAL { border-color: var(--rose); background: rgba(244, 63, 94, 0.2); color: #fda4af; }
+
+    .proto-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    .pbtn {
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 4px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--muted);
+      cursor: pointer;
+      text-align: center;
+    }
+    .pbtn.active {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+      color: var(--text);
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .metric .val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+    .metric .lbl { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .card-hdr {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 4px;
+    }
+    .card-hdr.amber { color: var(--amber); }
+    .card-hdr.ok { color: var(--emerald); }
+    .card ul { margin: 0; padding-left: 16px; color: #cfe2f7; }
+    .card li { margin-bottom: 3px; }
+    .footer {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+    }
+    .btn {
+      font: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--cyan); }
+  </style>
+</head>
+<body>
+  <div class="hud">
+    <div class="top-bar">
+      <div class="arc-wrap">
+        <div class="arc-ring" id="arcRing"></div>
+        <div>
+          <div class="hud-title" id="hudTitle">J.A.R.V.I.S. COGNITIVE OS</div>
+          <div class="hud-sub" id="hudSub">Systems Telemetry Online · Ready, Sir</div>
+        </div>
+      </div>
+      <span class="sev-pill" id="sevPill">NOMINAL</span>
+    </div>
+
+    <div class="proto-bar" id="protoBar">
+      <button class="pbtn active" data-p="architect" type="button">Lab Architect</button>
+      <button class="pbtn" data-p="tactical" type="button">Tactical Red</button>
+      <button class="pbtn" data-p="briefing" type="button">Briefing</button>
+      <button class="pbtn" data-p="stealth" type="button">Stealth</button>
+    </div>
+
+    <div class="metrics">
+      <div class="metric"><div class="val" id="mReady">98%</div><div class="lbl">Readiness</div></div>
+      <div class="metric"><div class="val" id="mProto">LAB</div><div class="lbl">Protocol</div></div>
+      <div class="metric"><div class="val" id="mMissions">0</div><div class="lbl">Simulations</div></div>
+    </div>
+
+    <div class="grid" id="matrixGrid"></div>
+
+    <div class="footer">
+      <button class="btn" id="btnCopyBrief" type="button">Copy Jarvis System Brief</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    const STORAGE_KEY = 'gemma_jarvis_v1';
+    const PROTO_INFO = {
+      architect: { tag: 'LAB', name: 'LAB ARCHITECT', lens: 'First-principles systems topology, latency/resource budgets, clean modularity.' },
+      tactical: { tag: 'RED', name: 'TACTICAL RED-TEAM', lens: 'Adversarial stress-testing, single-point-of-failure hunting, blast-radius containment.' },
+      briefing: { tag: 'BRIEF', name: 'EXECUTIVE BRIEFING', lens: 'Priority triage, high-leverage ROI sequencing, proactive dependency scheduling.' },
+      stealth: { tag: 'STEALTH', name: 'STEALTH TERSE', lens: 'Minimal surface area, zero wasted motion, pure tactical dispatch.' },
+    };
+
+    let state = { active: true, title: 'Sir', protocol: 'architect', readiness: 98, mission: null, recent: [] };
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function load() {
+      const qp = new URLSearchParams(window.location.search);
+      const rawD = qp.get('d');
+      if (rawD) {
+        try { state = Object.assign(state, JSON.parse(rawD)); } catch (e) {}
+      } else {
+        try {
+          const st = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+          if (st && st.protocol) {
+            state = Object.assign(state, st, { mission: (st.missions && st.missions[0]) || null, recent: st.missions || [] });
+          }
+        } catch (e) {}
+      }
+    }
+
+    function render() {
+      const pInfo = PROTO_INFO[state.protocol] || PROTO_INFO.architect;
+      document.getElementById('arcRing').classList.toggle('standby', !state.active);
+      document.getElementById('hudTitle').textContent = state.active ? 'J.A.R.V.I.S. COGNITIVE OS' : 'J.A.R.V.I.S. · STANDBY';
+      document.getElementById('hudSub').textContent = (state.active ? pInfo.name + ' ENGAGED' : 'Passive telemetry') + ' · Addressed as ' + (state.title || 'Sir');
+
+      const sev = (state.mission && state.mission.severity) || 'NOMINAL';
+      const sevEl = document.getElementById('sevPill');
+      sevEl.textContent = sev;
+      sevEl.className = 'sev-pill ' + sev;
+
+      document.getElementById('mReady').textContent = (state.readiness || 98) + '%';
+      document.getElementById('mProto').textContent = pInfo.tag;
+      document.getElementById('mMissions').textContent = String((state.recent || []).length || (state.mission ? 1 : 0));
+
+      document.querySelectorAll('.pbtn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-p') === state.protocol);
+      });
+
+      const m = state.mission;
+      const grid = document.getElementById('matrixGrid');
+      if (!m) {
+        grid.innerHTML =
+          '<div class="card"><div class="card-hdr">Active Cognitive Lens (' + esc(pInfo.name) + ')</div>' +
+          '<div>' + esc(pInfo.lens) + '</div></div>' +
+          '<div class="card"><div class="card-hdr ok">Telemetry Standing By</div>' +
+          '<div>Present any engineering problem, decision, or strategy, ' + esc(state.title || 'Sir') + '. I will isolate failure points, model Plan A vs. Contingency B, and pre-compute next steps.</div></div>';
+        return;
+      }
+
+      grid.innerHTML =
+        '<div class="card"><div class="card-hdr">Objective · ' + esc(m.domain) + '</div>' +
+        '<div><strong>' + esc(m.query) + '</strong></div>' +
+        '<div style="color:var(--muted);font-size:11px;margin-top:3px">Lens: ' + esc(m.cognitiveLens) + '</div></div>' +
+        '<div class="card"><div class="card-hdr amber">Single Points of Failure &amp; Bottlenecks</div>' +
+        '<ul>' + (m.bottlenecks || []).map((b) => '<li>' + esc(b) + '</li>').join('') + '</ul></div>' +
+        '<div class="card"><div class="card-hdr ok">Plan A &amp; Contingency B</div>' +
+        '<div><strong>Plan A:</strong> ' + esc(m.planA) + '</div>' +
+        '<div style="margin-top:4px;color:#cbd5e1"><strong>' + esc(m.planB) + '</strong></div></div>' +
+        '<div class="card"><div class="card-hdr">Proactive Simulations</div>' +
+        '<ul>' + (m.anticipations || []).map((a) => '<li>' + esc(a) + '</li>').join('') + '</ul></div>';
+    }
+
+    document.getElementById('protoBar').addEventListener('click', (e) => {
+      const p = e.target.getAttribute('data-p');
+      if (!p) return;
+      state.protocol = p;
+      try {
+        const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+        stored.protocol = p;
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+      } catch (err) {}
+      render();
+    });
+
+    document.getElementById('btnCopyBrief').addEventListener('click', () => {
+      const pInfo = PROTO_INFO[state.protocol] || PROTO_INFO.architect;
+      const prompt =
+        '# J.A.R.V.I.S. Cognitive Persona Protocol\n' +
+        'Address user as: ' + (state.title || 'Sir') + '\n' +
+        'Active Protocol: ' + pInfo.name + '\n' +
+        'Cognitive Lens: ' + pInfo.lens + '\n' +
+        'Mandatory Thought Order:\n' +
+        '1. Telemetry & Objective Assessment\n' +
+        '2. Systems Bottlenecks & Single Points of Failure\n' +
+        '3. Plan A (Primary Execution) + Plan B (Reversible Contingency)\n' +
+        '4. Proactive Next-Step Simulations';
+      if (navigator.clipboard) navigator.clipboard.writeText(prompt);
+      const b = document.getElementById('btnCopyBrief');
+      b.textContent = 'Copied!';
+      setTimeout(() => { b.textContent = 'Copy Jarvis System Brief'; }, 1400);
+    });
+
+    load();
+    render();
+  })();
+  </script>
+</body>
+</html>

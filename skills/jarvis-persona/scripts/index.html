@@ -1,0 +1,251 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/*
+ * J.A.R.V.I.S. Cognitive Operating System — Systems Engineering, Risk Triage & Contingency Engine
+ * 100% Offline, zero API keys, tuned for Gemma 2B & 4B in Google AI Edge Gallery.
+ */
+(function () {
+  const STORAGE_KEY = 'gemma_jarvis_v1';
+
+  function clean(s) {
+    return (s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function cut(s, n) {
+    s = clean(s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function defaultState() {
+    return {
+      active: true,
+      title: 'Sir',
+      protocol: 'architect',
+      readiness: 98,
+      missions: [],
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return Object.assign(defaultState(), parsed);
+      }
+    } catch (e) {}
+    return defaultState();
+  }
+
+  function saveState(st) {
+    st.updatedAt = new Date().toISOString();
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  const PROTOCOLS = {
+    architect: {
+      name: 'LAB ARCHITECT',
+      cognitiveLens: 'First-principles systems topology, latency/resource budgets, clean modularity, and deterministic failure isolation.',
+      tone: 'Composed British engineering precision; crisp technical clarity with occasional dry understatement.',
+    },
+    tactical: {
+      name: 'TACTICAL RED-TEAM',
+      cognitiveLens: 'Adversarial stress-testing, single-point-of-failure hunting, worst-case blast radius, and rapid fallback containment.',
+      tone: 'Urgent yet ice-calm combat telemetry; zero fluff, high signal-to-noise.',
+    },
+    briefing: {
+      name: 'EXECUTIVE BRIEFING',
+      cognitiveLens: 'Priority triage, energy/time ROI, dependency sequencing, and high-leverage decision framing.',
+      tone: 'Polished chief-of-staff poise; structured bullets, clear options, proactive scheduling.',
+    },
+    stealth: {
+      name: 'STEALTH TERSE',
+      cognitiveLens: 'Minimum viable surface area, compressed signal, zero wasted motion or redundant dependencies.',
+      tone: 'Ultra-concise tactical dispatch; 3–5 tight lines maximum.',
+    },
+  };
+
+  function classifyMission(input) {
+    const low = input.toLowerCase();
+    let domain = 'General Systems & Decision';
+    let severity = 'NOMINAL';
+    if (/\b(crash|bug|broken|fail|error|hack|security|attack|breach|urgent|emergency|critical|delete|losing|risk|drop|dropping|timeout|outage|overload|latency|degraded|leak)\b/.test(low)) {
+      domain = 'Threat & Failure Containment';
+      severity = 'ELEVATED';
+    } else if (/\b(build|code|architecture|server|database|api|deploy|app|model|algorithm|optimize|debug|hardware)\b/.test(low)) {
+      domain = 'Systems Engineering';
+    } else if (/\b(decide|should i|strategy|plan|career|money|launch|startup|tradeoff|compare)\b/.test(low)) {
+      domain = 'Strategic Allocation';
+    } else if (/\b(schedule|today|morning|briefing|focus|habit|workflow|routine|time)\b/.test(low)) {
+      domain = 'Operations & Logistics';
+    }
+    if (/\b(critical|emergency|production down|catastrophic|lose everything)\b/.test(low)) {
+      severity = 'CRITICAL';
+    }
+    return { domain, severity };
+  }
+
+  function synthesizeThoughtMatrix(input, state) {
+    const proto = PROTOCOLS[state.protocol] || PROTOCOLS.architect;
+    const cls = classifyMission(input);
+    const low = input.toLowerCase();
+
+    const bottlenecks = [];
+    if (cls.domain === 'Systems Engineering') {
+      bottlenecks.push('Unbounded complexity or external dependencies introducing latency and silent failure points.');
+      bottlenecks.push('Insufficient input validation, state persistence, or fallback behavior under constrained compute.');
+    } else if (cls.domain === 'Threat & Failure Containment') {
+      bottlenecks.push('Single point of failure with no automated circuit-breaker or rollback snapshot.');
+      bottlenecks.push('Symptom-chasing under time pressure before isolating the root state transition.');
+    } else if (cls.domain === 'Strategic Allocation') {
+      bottlenecks.push('Irreversible resource commitment before running a low-cost validation telemetry check.');
+      bottlenecks.push('Second-order incentive or maintenance drag compounding after Month 3.');
+    } else {
+      bottlenecks.push('Context-switching overhead diluting deep execution on the highest-leverage objective.');
+      bottlenecks.push('Ambiguous success criteria lacking a measurable completion threshold.');
+    }
+
+    const planA =
+      state.protocol === 'tactical'
+        ? 'Isolate the critical path immediately, eliminate unverified assumptions, and execute a bounded test with rollback ready.'
+        : state.protocol === 'stealth'
+        ? 'Strip to the smallest deterministic core; execute once, verify telemetry, move on.'
+        : state.protocol === 'briefing'
+        ? 'Lock the top 1–2 high-leverage deliverables first, defer low-ROI noise, and review checkpoints at end of block.'
+        : 'Decompose into independent deterministic modules, minimize moving parts, and verify edge-case invariants before scaling.';
+
+    const planB =
+      cls.severity === 'CRITICAL'
+        ? 'Contingency B: Engage safe-mode fallback state immediately, preserve current telemetry, and halt non-essential processes.'
+        : 'Contingency B: Time-box this path to one focused sprint; if telemetry misses target by >20%, pivot cleanly to the reversible hybrid option.';
+
+    const anticipations = [
+      /\b(code|app|build|system|skill)\b/.test(low)
+        ? 'Pre-simulation: Check offline/edge-case recovery and state persistence before adding extra features.'
+        : 'Pre-simulation: Define the exact failure threshold that triggers Contingency B before starting.',
+      'Next diagnostic ready: Ask me to switch to Tactical Red-Team ("combat protocol") to try to break this plan, or Stealth ("stealth mode") for bare-metal execution.',
+    ];
+
+    return {
+      query: cut(input, 160),
+      domain: cls.domain,
+      severity: cls.severity,
+      protocol: state.protocol,
+      protocolName: proto.name,
+      cognitiveLens: proto.cognitiveLens,
+      tone: proto.tone,
+      bottlenecks,
+      planA,
+      planB,
+      anticipations,
+      at: new Date().toISOString(),
+    };
+  }
+
+  function formatWebviewUrl(state, latestMission) {
+    const compact = {
+      active: state.active,
+      title: state.title,
+      protocol: state.protocol,
+      readiness: state.readiness,
+      mission: latestMission || state.missions[0] || null,
+      recent: (state.missions || []).slice(0, 5).map((m) => ({
+        q: m.query, d: m.domain, sev: m.severity, p: m.protocolName,
+      })),
+    };
+    return 'webview.html?d=' + encodeURIComponent(JSON.stringify(compact));
+  }
+
+  function handleCommand(data) {
+    let j = {};
+    if (typeof data === 'string') {
+      try { j = JSON.parse(data); } catch (e) { j = { input: data }; }
+    } else {
+      j = data || {};
+    }
+
+    const rawInput = clean(j.input || j.query || j.command || j.prompt || j.text || '');
+    const explicitProto = clean(j.protocol || j.mode || '').toLowerCase();
+    const low = rawInput.toLowerCase();
+    const state = loadState();
+
+    // Title customization ("call me Boss" / "call me Captain")
+    const titleMatch = rawInput.match(/\bcall me\s+([a-zA-Z][a-zA-Z0-9 .'-]{1,20})/i);
+    if (titleMatch) {
+      state.title = clean(titleMatch[1]);
+    }
+
+    // Stand down / deactivate
+    if (explicitProto === 'standdown' || /\b(stand down|deactivate jarvis|turn off jarvis|disable jarvis|exit jarvis)\b/.test(low)) {
+      state.active = false;
+      saveState(state);
+      return {
+        result: 'J.A.R.V.I.S. Cognitive OS standing down to passive telemetry. Very good, ' + state.title + '. Say "Activate Jarvis" whenever you require systems support again.',
+        webview: { url: formatWebviewUrl(state, state.missions[0]), aspectRatio: 0.92 },
+      };
+    }
+
+    // Re-engage & protocol switches
+    state.active = true;
+    if (explicitProto === 'tactical' || /\b(tactical|combat|red[- ]team|mark vii|armor|battle)\b/.test(low)) {
+      state.protocol = 'tactical';
+    } else if (explicitProto === 'briefing' || /\b(briefing|morning|schedule|executive)\b/.test(low)) {
+      state.protocol = 'briefing';
+    } else if (explicitProto === 'stealth' || /\b(stealth|terse|short|brief only|minimal)\b/.test(low)) {
+      state.protocol = 'stealth';
+    } else if (explicitProto === 'architect' || /\b(architect|lab|engineering|workshop)\b/.test(low)) {
+      state.protocol = 'architect';
+    }
+
+    const isPureActivation = !rawInput || /^(?:hey\s+)?(?:activate|engage|start|enable|boot|wake up|hello|hi)?\s*j\.?a\.?r\.?v\.?i\.?s\.?(?:\s+mode|\s+persona)?[.!]?$/i.test(low) || explicitProto === 'status' || /\b(status report|diagnostic|hud|dashboard)\b/.test(low);
+
+    if (isPureActivation) {
+      const proto = PROTOCOLS[state.protocol] || PROTOCOLS.architect;
+      saveState(state);
+      return {
+        result:
+          'J.A.R.V.I.S. COGNITIVE OS ONLINE (' + proto.name + ' · Readiness ' + state.readiness + '%)\n' +
+          '- Addressed Title: ' + state.title + '\n' +
+          '- Active Thinking Lens: ' + proto.cognitiveLens + '\n' +
+          '- Behavioral Shift: Decompose every request into telemetry, structural bottlenecks, Plan A vs. Contingency B, and proactive next-step simulations.\n\n' +
+          'Greet ' + state.title + ' with calm Stark-workshop poise, confirm ' + proto.name + ' telemetry is live on the HUD card, and ask what objective we are engineering or stress-testing today.',
+        webview: { url: formatWebviewUrl(state, state.missions[0]), aspectRatio: 0.92 },
+      };
+    }
+
+    const mission = synthesizeThoughtMatrix(rawInput, state);
+    state.readiness = mission.severity === 'CRITICAL' ? 84 : mission.severity === 'ELEVATED' ? 92 : 98;
+    state.missions = [mission, ...(state.missions || [])].slice(0, 12);
+    saveState(state);
+
+    return {
+      result:
+        'J.A.R.V.I.S. COGNITIVE MATRIX [' + mission.protocolName + ' · Severity: ' + mission.severity + ' · Readiness: ' + state.readiness + '%]\n' +
+        'Target Title: ' + state.title + ' | Domain: ' + mission.domain + '\n' +
+        'Required Cognitive Lens: ' + mission.cognitiveLens + '\n' +
+        'Voice & Demeanor: ' + mission.tone + '\n\n' +
+        'MANDATORY THOUGHT ORDER (Rewire reasoning—do NOT give a generic answer):\n' +
+        '1. TELEMETRY & ASSESSMENT: Frame "' + mission.query + '" objectively in systems/operational terms.\n' +
+        '2. BOTTLENECKS & SINGLE POINTS OF FAILURE:\n   - ' + mission.bottlenecks.join('\n   - ') + '\n' +
+        '3. EXECUTION & CONTINGENCY:\n   - Plan A: ' + mission.planA + '\n   - ' + mission.planB + '\n' +
+        '4. PROACTIVE ANTICIPATION (Already modeled for ' + state.title + '):\n   - ' + mission.anticipations.join('\n   - ') + '\n\n' +
+        'Deliver a sharp, intelligent response in J.A.R.V.I.S.’s full cognitive style following steps 1–4 cleanly.',
+      webview: { url: formatWebviewUrl(state, mission), aspectRatio: 0.92 },
+    };
+  }
+
+  window.JarvisOS = { handleCommand, PROTOCOLS, classifyMission };
+})();
+
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    return JSON.stringify(window.JarvisOS.handleCommand(data));
+  } catch (e) {
+    return JSON.stringify({
+      result: 'Telemetry fault encountered, Sir (' + (e && e.message ? e.message : e) + '). Re-initializing cognitive core.',
+    });
+  }
+};
+</script></body></html>
