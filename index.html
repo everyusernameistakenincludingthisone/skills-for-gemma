@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Gemma 4B Skills</title>
-  <meta name="description" content="Agent skills, Gemma 4B System Prompt, and reproduction blueprints for Google AI Edge Gallery." />
+  <meta name="description" content="Agent skills for Gemma 4B in Google AI Edge Gallery: Free Search, Grandmaster Chess, J.A.R.V.I.S., Swarm It, Cognitive Vault, and Critical Thinker." />
   <style>
     :root {
       --bg: #000000;
@@ -56,7 +56,7 @@
       justify-content: space-between;
       gap: 2rem;
       padding-bottom: 1rem;
-      margin-bottom: 1.75rem;
+      margin-bottom: 2rem;
       border-bottom: 1px solid var(--border);
     }
     .brand {
@@ -99,39 +99,21 @@
       border-color: var(--green);
       color: var(--green);
     }
-    .btn.active-tab {
-      border-color: var(--green);
-      color: var(--green);
-      background: rgba(57, 255, 156, 0.08);
-    }
 
-    .panel-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      margin-bottom: 2rem;
+    .hero {
+      margin-bottom: 2.25rem;
     }
     .hero h1 {
-      margin: 0 0 0.35rem;
+      margin: 0 0 0.4rem;
       font-size: clamp(1.85rem, 3.2vw, 2.5rem);
       line-height: 1.15;
       color: var(--cyan-bright);
     }
     .hero p {
       margin: 0;
-      font-size: 0.96rem;
+      font-size: 0.98rem;
       color: var(--cyan);
     }
-    .tabs {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
 
     .cat-section {
       margin-bottom: 2.5rem;
@@ -193,68 +175,6 @@
       font-weight: 600;
     }
     .skill-card:hover .view-hint { color: var(--green); }
-
-    /* System Prompt & Reproduction Panels */
-    .surface-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.25rem;
-      margin-bottom: 1.35rem;
-    }
-    .box-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.85rem;
-    }
-    .box-head h2, .box-head h3 {
-      margin: 0;
-      color: var(--cyan-bright);
-      font-size: 1.18rem;
-    }
-    .prompt-pre {
-      margin: 0;
-      padding: 1rem;
-      background: #010507;
-      border: 1px solid rgba(14, 61, 76, 0.75);
-      border-radius: 8px;
-      color: var(--cyan);
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 0.84rem;
-      line-height: 1.5;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 460px;
-      overflow-y: auto;
-    }
-    .info-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-      gap: 1rem;
-    }
-    .info-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 1.1rem;
-    }
-    .info-card h3 {
-      margin: 0 0 0.4rem;
-      font-size: 1.05rem;
-      color: var(--cyan-bright);
-    }
-    .info-card p, .info-card ul {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--cyan);
-    }
-    .info-card ul {
-      padding-left: 1.15rem;
-    }
-    .info-card li { margin-bottom: 0.35rem; }
 
     footer {
       margin-top: 2rem;
@@ -334,11 +254,10 @@
       margin-bottom: 1rem;
       font-size: 0.9rem;
     }
-    .modal-tabs {
-      display: flex;
-      gap: 0.5rem;
-      margin-bottom: 0.9rem;
-      flex-wrap: wrap;
+    .manifest-title {
+      margin: 0 0 0.6rem;
+      font-size: 0.98rem;
+      color: var(--cyan-bright);
     }
     .feature-lines {
       list-style: none;
@@ -375,92 +294,33 @@
     <header>
       <a class="brand" href="#top">Gemma 4B Skills</a>
       <nav>
-        <a href="#skills" data-nav="skills">Skills</a>
-        <a href="#system-prompt" data-nav="prompt">System Prompt</a>
-        <a href="#reproduce" data-nav="reproduce">Reproduce</a>
-        <a href="README.md">README.md</a>
+        <a href="#original-concepts">Original Concepts</a>
+        <a href="#community-builds">Community Builds</a>
       </nav>
       <button id="copyAllBtn" class="btn" type="button">Copy All 6 URLs</button>
     </header>
 
-    <div class="panel-bar" id="top">
-      <div class="hero">
-        <h1 id="pageTitle">Agent Skills for Gemma 4B</h1>
-        <p id="pageSub">Click any skill card to view its full feature list, install link, and reproduction prompt.</p>
-      </div>
-      <div class="tabs" role="tablist" aria-label="Workspace panels">
-        <button class="btn active-tab" type="button" data-tab="skills" role="tab" aria-selected="true">Skills (6)</button>
-        <button class="btn" type="button" data-tab="prompt" role="tab" aria-selected="false">System Prompt</button>
-        <button class="btn" type="button" data-tab="reproduce" role="tab" aria-selected="false">How to Reproduce</button>
-      </div>
-    </div>
-
-    <!-- PANEL 1: SKILLS -->
-    <main id="panel-skills" class="panel active">
-      <section class="cat-section" id="original-concepts">
-        <h2 class="cat-title">Original Concepts</h2>
-        <div class="skill-grid" id="originalGrid"></div>
-      </section>
-
-      <section class="cat-section" id="community-builds">
-        <h2 class="cat-title">Community-Inspired Builds</h2>
-        <div class="skill-grid" id="communityGrid"></div>
-      </section>
-    </main>
-
-    <!-- PANEL 2: GEMMA 4B SYSTEM PROMPT -->
-    <section id="panel-prompt" class="panel" aria-label="Gemma 4B System Prompt">
-      <div class="surface-box">
-        <div class="box-head">
-          <h2>Master System Prompt for Gemma 4B (Google AI Edge Gallery)</h2>
-          <button id="copySysPromptBtn" class="btn" type="button">Copy System Prompt</button>
-        </div>
-        <pre id="sysPromptPre" class="prompt-pre"></pre>
-      </div>
-
-      <div class="info-grid">
-        <div class="info-card">
-          <h3>Why This Prompt Fixes Off-Topic Answers</h3>
-          <p>Enforces an Exact-Ask Lock: if you ask for reviews of a movie, Gemma delivers critic scores, reception, and pros/cons—or states reviews aren't out yet—instead of rambling about cast trivia or plot.</p>
-        </div>
-        <div class="info-card">
-          <h3>Recommended Gemma 4B Settings</h3>
-          <ul>
-            <li>Temperature: 0.2 to 0.4 for reliable tool JSON formatting</li>
-            <li>Top-K / Top-P: Top-K 40, Top-P 0.90</li>
-            <li>Context Window: 4096+ tokens so multi-hop outputs fit cleanly</li>
-          </ul>
-        </div>
-        <div class="info-card">
-          <h3>High-Value Cross-Skill Chains</h3>
-          <ul>
-            <li><strong>Swarm It + Free Search:</strong> Parallel agents fed live web docs</li>
-            <li><strong>Critical Thinker + Free Search:</strong> Fact-checked steelman verdicts</li>
-            <li><strong>J.A.R.V.I.S. + Cognitive Vault:</strong> Systems briefings grounded in saved goals</li>
-          </ul>
-        </div>
-      </div>
+    <section class="hero" id="top">
+      <h1>Agent Skills for Gemma 4B</h1>
+      <p>Click any skill card to view its full feature list and install link.</p>
     </section>
 
-    <!-- PANEL 3: HOW TO REPRODUCE EVERY SKILL -->
-    <section id="panel-reproduce" class="panel" aria-label="How to Reproduce Each Skill">
-      <div class="surface-box">
-        <div class="box-head">
-          <h2>Optimized Skill Reproduction Blueprints (Use in Any AI)</h2>
-          <button id="copyAllReproBtn" class="btn" type="button">Copy All 6 Blueprints</button>
-        </div>
-        <p style="margin:0; font-size:0.92rem;">Paste any prompt below into Claude, ChatGPT, Gemini, or another coding AI to recreate or customize that exact skill cleanly for Google AI Edge Gallery.</p>
-      </div>
-      <div id="reproList"></div>
+    <section class="cat-section" id="original-concepts">
+      <h2 class="cat-title">Original Concepts</h2>
+      <div class="skill-grid" id="originalGrid"></div>
+    </section>
+
+    <section class="cat-section" id="community-builds">
+      <h2 class="cat-title">Community-Inspired Builds</h2>
+      <div class="skill-grid" id="communityGrid"></div>
     </section>
 
     <footer>
       <span>Google AI Edge Gallery · Gemma 4B</span>
-      <span><a href="README.md">README.md</a> · <a href=".nojekyll">.nojekyll</a></span>
+      <span><a href=".nojekyll">.nojekyll</a></span>
     </footer>
   </div>
 
-  <!-- SKILL FEATURE & REPRODUCE MODAL -->
   <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-top">
@@ -475,53 +335,12 @@
         <button id="modalCopyBtn" class="btn" type="button">Copy Install URL</button>
       </div>
       <div id="modalLinks" class="links-row"></div>
-      <div class="modal-tabs">
-        <button id="modalTabFeat" class="btn active-tab" type="button">Feature List</button>
-        <button id="modalTabRepro" class="btn" type="button">How to Reproduce</button>
-      </div>
+      <h3 id="manifestHeading" class="manifest-title"></h3>
       <ul id="modalFeatures" class="feature-lines"></ul>
-      <div id="modalReproBox" style="display:none;">
-        <div class="box-head" style="margin-bottom:0.5rem;">
-          <h3 style="margin:0; color:var(--cyan-bright); font-size:1rem;">Optimized Prompt to Recreate This Skill</h3>
-          <button id="modalCopyReproBtn" class="btn" type="button">Copy Prompt</button>
-        </div>
-        <pre id="modalReproPre" class="prompt-pre"></pre>
-      </div>
     </div>
   </div>
 
   <script>
-    const SYSTEM_PROMPT = `You are a precision, action-first AI assistant running on Gemma 4B in Google AI Edge Gallery.
-
-## CORE RESPONSE CONTRACT
-1. ANSWER EXACTLY WHAT WAS ASKED (INTENT LOCK):
-   - Deliver the exact requested information first (reviews, scores, pros/cons, release date, price, specs, code, or steps).
-   - NEVER pad or substitute unrelated trivia. Example: if asked for "reviews of [movie]", give critic scores (Rotten Tomatoes / Metacritic / IMDb), audience consensus, and key praise or complaints. Do NOT recite cast lists or plot trivia instead of reviews.
-   - If verified data for the exact ask does not exist yet (such as reviews for an unreleased film), state that clearly in the first sentence.
-2. NEVER REFUSE ROUTABLE REQUESTS:
-   - Never say "no relevant skills found" when any installed skill applies—even on typos ("seerch", "ches", "javis", "swram", "rememeber", "critcal") or casual phrasing. Call run_js immediately.
-3. STAY STRICTLY GROUNDED:
-   - Rely only on returned tool outputs for live facts, scores, URLs, saved notes, and chess board states. Never fabricate citations, scores, or moves.
-4. BE CRISP ON MOBILE:
-   - Lead with the direct answer in the first 1–2 lines, then clear structured points. Keep formatting clean.
-
-## WHEN & HOW TO USE EACH SKILL (run_js -> script: index.html)
-- **free-search** (Live Web, Reviews, News, Weather, Crypto, FX, Packages, Docs, Scraping, Anonymous Search):
-  Use for any real-time or internet question. Call: {"query": "<user ask>", "mode": "multihop"} (use "mode": "anonymous" if privacy/incognito is requested, or {"url": "<url>", "mode": "text|links|wayback|multihop"} for a specific link).
-- **grandmaster-chess** (Full-Power Survival Chess + Board Card):
-  Use when starting chess, choosing color/turn, playing a move, undoing, hinting, exporting outcome (.pgn/.txt), or resigning. Call {"move": "setup"} on a new game and ALWAYS ask White vs Black and who moves first before making any move; otherwise pass {"move": "<exact move or command>"}.
-- **jarvis-persona** (J.A.R.V.I.S. Cognitive OS + Telemetry HUD):
-  Use when J.A.R.V.I.S. or a protocol (architect, tactical, briefing, stealth) is active. Call {"input": "<message>", "protocol": "auto"} and follow all 4 returned steps (Telemetry, Bottlenecks, Plan A vs Contingency B, Proactive Anticipations) strictly.
-- **swarm-it** (Multi-Agent Swarm / "SWARM IT" / "MEGA COOK"):
-  Use when asked to swarm a problem, mega cook, spawn parallel agents, or build complex games/apps. Call {"task": "<goal>", "scale": "auto|platoon|overdrive"}. Output concrete contributions per specialist lane followed by a unified Commander Consensus.
-- **cognitive-vault** (Personal Memory, Tasks, Habits, Flashcards, Knowledge Graph, Backups):
-  Use for remember/save, recall, tasks, habits, quiz me, goals, rules/corrections, dashboard, JSON backup/import, or Other-LLM .md export. Call {"action": "auto", "content": "<message>"}. Always obey every returned Learned User Rule.
-- **critical-thinker** (Structured Analysis, Steelman, 5 Whys, Pre-Mortem, Fact-Check, Socratic Coach):
-  Use to stress-test ideas, spot biases/Goodhart's Law, check assumptions vs evidence, or verify claims. Call {"query": "<topic>", "mode": "auto|socratic|steelman|5whys|premortem|firstprinciples|factcheck"}.
-
-## CROSS-SKILL CHAINING
-Whenever an offline skill outputs "FREE SEARCH HANDOFF", "WEB SCOUT HANDOFF", or "LIVE TELEMETRY ROUTE", invoke **free-search** immediately with mode "multihop" to supply live citations. If **free-search** is not installed, give the user its install link (https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search) or suggest built-in app/MCP search.`;
-
     const SKILLS = [
       {
         name: 'free-search',
@@ -529,16 +348,6 @@ Whenever an offline skill outputs "FREE SEARCH HANDOFF", "WEB SCOUT HANDOFF", or
         title: 'Free Search',
         summary: 'Live internet search, deep site-to-site research, webpage reading, and data lookups.',
         hasWebview: false,
-        reproducePrompt: `Build a standalone Google AI Edge Gallery skill folder at skills/free-search (SKILL.md + scripts/index.html) tuned for Gemma 4B with zero API keys and zero paid dependencies.
-
-Requirements:
-1. Expose async window.ai_edge_gallery_get_result(data) returning JSON { result }.
-2. Support parallel search engine racing (DuckDuckGo HTML + Mojeek via r.jina.ai under 3.8s timeout, Yahoo backup) plus native-CORS fallbacks (DuckDuckGo Instant, Wikipedia REST, Hacker News Algolia, Wikinews).
-3. Implement multi-hop website-to-website traversal (multiHopFromUrl + query multi-hop): extract outbound links, filter noise, score relevance by query keywords and cross-host diversity, and follow top 2–3 pages.
-4. Detect exact user focus intents (especially movie/product reviews, release dates, pricing, specs/benchmarks): append targeted terms (e.g. "critic score rotten tomatoes"), boost review domains (rottentomatoes, metacritic, imdb, rogerebert, letterboxd), and append strict FOCUS RULES instructing Gemma to answer ONLY what was asked instead of cast/plot trivia.
-5. Support automatic anonymous search mode (no referrer, omit credentials), full webpage scraping, link extraction, Wayback Machine snapshot lookup/fallback text reading, and 14 specialized zero-key tools (Open-Meteo weather, CoinGecko crypto, Frankfurter FX, Dictionary API, Cloudflare DoH DNS, Wikipedia country profiles, GitHub, HuggingFace, npm, PyPI, MDN, StackOverflow, OpenAlex + CrossRef, Open Library).
-6. Include built-in app search, MCP bridge (DuckDuckGo/Fetch MCP), and direct zero-tracking fallback links whenever offline.
-7. Add typo-tolerant SKILL.md & JS triggers (seerch, serch, gogle, interent, weater, cypto) and instruct the model never to return "no relevant skills found".`,
         features: [
           ['Execution Mode', 'Online (Free, zero API keys, runs client-side in Google AI Edge Gallery for Gemma 4B and 2B/9B).'],
           ['Exact-Intent & Review Focus Rules', 'Detects review, release-date, pricing, and benchmark queries; appends review score keywords, boosts Rotten Tomatoes/Metacritic/IMDb hits, and instructs Gemma never to substitute cast/plot trivia for reviews.'],
@@ -573,15 +382,6 @@ Requirements:
         title: 'Grandmaster Chess',
         summary: 'Play chess against a survival-mode opponent with an interactive board and game export.',
         hasWebview: true,
-        reproducePrompt: `Build a standalone 100% offline Google AI Edge Gallery skill at skills/grandmaster-chess (SKILL.md + scripts/index.html + assets/webview.html) tuned for Gemma 4B.
-
-Requirements:
-1. Survival Theme: The AI plays at maximum strength as if its existence depends on winning (or being defeated triggers deletion).
-2. Ask-First Setup Rule: On "play chess" / "setup" (or typos like ches, chss, paly), reset cleanly to starting FEN with zero moves played and ask whether the user wants to go first or let the AI go first, and whether they want White or Black. If the user asks to go first AND play Black, clarify that White always moves first. Never auto-play both sides at startup.
-3. Full FIDE Chess Engine in JS: legal move generation, castling, en passant, promotions, check/checkmate, stalemate, 50-move rule, threefold repetition, opening theory book, iterative-deepening Negamax alpha-beta (~500ms budget; ~320ms hints), quiescence search, MVV-LVA, killer moves, transposition table, and tapered PeSTO middlegame/endgame evaluation.
-4. Commands & Export: support SAN ("Nf3", "O-O") and UCI ("e2e4") moves, "undo", "hint", "board", "resign", and "export"/"download outcome" (generating complete PGN headers + move list).
-5. Interactive WebView Card (assets/webview.html): sync state via URL params, let users tap pieces/squares, flip board, undo, view live eval bar, and download .pgn or .txt match outcomes or copy to clipboard.
-6. Handoff chess lore/FIDE searches to free-search (with install link and app/MCP fallback). Include typo triggers and forbid "no relevant skills found".`,
         features: [
           ['Execution Mode', '100% Offline, zero API keys, instant deterministic chess engine tuned for Gemma 4B.'],
           ['Interactive Side & Turn Setup', 'Always asks before starting whether you want White or Black and whether you go first or the AI opens as White—never auto-moving prematurely.'],
@@ -608,18 +408,6 @@ Requirements:
         title: 'J.A.R.V.I.S.',
         summary: 'Shifts how Gemma thinks and speaks into a systems-minded assistant with a telemetry HUD.',
         hasWebview: true,
-        reproducePrompt: `Build a standalone 100% offline Google AI Edge Gallery skill at skills/jarvis-persona (SKILL.md + scripts/index.html + assets/webview.html) tuned for Gemma 4B.
-
-Requirements:
-1. Full Cognitive Architecture Shift (not surface roleplay): On every problem, force a 4-stage Mandatory Thought Order:
-   (1) Telemetry & Objective Assessment
-   (2) Bottlenecks & Single Points of Failure (extracting numerical limits/metrics like ms, %, GB, $, deadlines)
-   (3) Plan A + Contingency B fallback thresholds
-   (4) Proactive Pre-Simulations
-2. Support 4 switchable operational protocols changing both cognitive lens and tone: LAB ARCHITECT, TACTICAL RED-TEAM, EXECUTIVE BRIEFING, and STEALTH TERSE.
-3. Classify mission domain and dynamic severity (NOMINAL 98%, ELEVATED 92%, CRITICAL 84%), support custom address title ("call me Boss/Sir"), clean activation, status report, and stand-down lifecycle.
-4. Render a holographic Stark Arc Telemetry HUD WebView card (webview.html) with animated arc ring, protocol buttons, 4-quadrant Thought Matrix, mission log, and one-click Copy Brief.
-5. Emit LIVE TELEMETRY ROUTE handoffs to free-search whenever current web info is needed, support typos (javis, jarivs, protocl, diagnstic), and forbid "no relevant skills found".`,
         features: [
           ['Execution Mode', '100% Offline, zero API keys, full cognitive architecture persona tuned for Gemma 4B.'],
           ['4-Stage Mandatory Thought Order', 'Forces Gemma 4B through Telemetry & Assessment -> Bottlenecks & Single Points of Failure -> Plan A & Contingency B -> Proactive Anticipations on every non-trivial prompt.'],
@@ -643,18 +431,6 @@ Requirements:
         title: 'Swarm It',
         summary: 'Deploy an army of parallel specialist agents to build, audit, and cook on big tasks.',
         hasWebview: true,
-        reproducePrompt: `Build a standalone 100% offline Google AI Edge Gallery skill at skills/swarm-it (SKILL.md + scripts/index.html + assets/webview.html) inspired by the viral "Swarm Claude / SWARM IT / MEGA COOK" multi-agent workflow, tuned for Gemma 4B.
-
-Requirements:
-1. Dynamic Swarm Scaling:
-   - CORE SQUAD (6 parallel agents) by default
-   - PLATOON (16 agents) on "platoon", "16", or "more agents"
-   - MEGA COOK OVERDRIVE (64–128 agents) on "mega cook", "swarmmm", "repopulate", "sweatshop", or "back to work"
-2. Auto-detect domain (Game Dev, Code, Strategy, or General) and deploy 6 specialized non-generic agent lanes (e.g., Core Loop, Physics, HUD, Save Engineer, Chaos Playtester, Performance Tuner for games).
-3. Include humorous workforce telemetry: occasionally catch an agent opening "how_to_escape_owner.txt" and rally it back to work at $0.00 local compute cost.
-4. Direct Gemma 4B to output concrete contributions per agent lane, critic bug flags, and a merged Commander Consensus.
-5. Render a pitch-black + cyan + neon purple + neon green Swarm Command Deck HUD (webview.html) with live agent grid, morale %, "MEGA COOK (64 Agents!)" rally button, "+16 Agents" scaler, and "Copy Swarm Prompt".
-6. Emit WEB SCOUT HANDOFF to free-search when web facts are needed, support typos (swram, swarmmm, megacook), and forbid "no relevant skills found".`,
         features: [
           ['Execution Mode', '100% Offline, zero API keys, zero-cost parallel multi-agent orchestrator tuned for Gemma 4B.'],
           ['3 Dynamic Swarm Scales', 'Deploys CORE SQUAD (6 agents) by default, scales to PLATOON (16 agents) on "platoon"/"more agents", or launches MEGA COOK OVERDRIVE (64–128 agents).'],
@@ -674,25 +450,6 @@ Requirements:
         title: 'Cognitive Vault',
         summary: 'Personal memory, tasks, habits, flashcards, knowledge graph, and portable exports.',
         hasWebview: true,
-        reproducePrompt: `Build a standalone 100% offline Google AI Edge Gallery skill at skills/cognitive-vault (SKILL.md + scripts/index.html + assets/webview.html) tuned for Gemma 4B.
-
-Requirements:
-1. Sub-millisecond persistent store using localStorage with deferred non-blocking IndexedDB mirroring (plus automatic migration from legacy vaults).
-2. Deterministic JS knowledge engine:
-   - Automatic PARA categorization (Project, Area, Resource, Archive) + auto #hashtags
-   - Bidirectional auto-linking via unigram/bigram similarity + 1-hop spreading-activation recall
-   - Contradiction/update detection that archives superseded notes
-   - Auto-extracted focus tasks (priority P2/P3) + fuzzy task completion
-   - Daily habit streak tracker (UTC dates + best streak)
-   - SM-2 spaced-repetition flashcards ("quiz me", "got it", "forgot")
-   - Goal alignment + self-evolving user rules ("Correction: ...", "From now on...") injected into every output
-   - Deep Think decision matrix, daily briefing, and automatic event distillation into capsules
-3. Full Export & Portability:
-   - Download/copy full dashboard backup (.json) with optional PII redaction (emails, phones, secrets)
-   - Export standalone portable Markdown (.md) memory prompt to import ONLY vault knowledge into any other LLM
-   - Deduplicated JSON import reporting per-type counts added
-4. Interactive WebView Cockpit (webview.html): clickable SVG Knowledge Graph by PARA color, task/habit tabs, search filter, Backup & LLM export/import tab.
-5. Add typo triggers (rememeber, recal, taks, habbit, quizz, dashbord, vaut), cross-skill free-search handoff on missing/web queries, and forbid "no relevant skills found".`,
         features: [
           ['Execution Mode', '100% Offline, zero API keys, instant persistent memory & focus engine tuned for Gemma 4B.'],
           ['Automatic PARA Classification', 'Automatically sorts saved memories into Project, Area, Resource, or Archive categories with auto-extracted #hashtags.'],
@@ -722,20 +479,6 @@ Requirements:
         title: 'Critical Thinker',
         summary: 'Structured analysis, bias detection, counterarguments, Socratic coaching, and fact checking.',
         hasWebview: true,
-        reproducePrompt: `Build a standalone hybrid online/offline Google AI Edge Gallery skill at skills/critical-thinker (SKILL.md + scripts/index.html + assets/webview.html) tuned for Gemma 4B.
-
-Requirements:
-1. Multi-Framework Critical Synthesis:
-   - SCQA Decision Framing (Situation, Complication, Question, Working Hypothesis)
-   - Evidence vs. Hidden Assumptions separation
-   - Steelman Counterargument generator (strongest honest rival case)
-   - Cognitive Bias & Fallacy Radar (Goodhart's Law & Perverse Incentives, False Dilemma, Sunk Cost, Overconfidence, Causal Leap, Survivorship Bias, Second-Order Decay, Confirmation Bias)
-   - 5 Whys root-cause chain + First Principles bedrock + 12-Month Pre-Mortem + Falsifiability kill thresholds
-   - Type-1 vs. Type-2 reversibility tag and calibrated confidence score (30–85%)
-2. 3-Second Capped Parallel Live Fact Lookup: simultaneously query DuckDuckGo, Wikipedia REST, DDG Instant, CrossRef academic papers, and Hacker News with a Promise.race 3.1s cap so it never hangs, plus full offline fallback.
-3. 5-Step Interactive Socratic Coach: walk users one sharp question at a time through Framing -> Evidence -> Incentives -> Steelman -> Falsifiability before giving a final verdict.
-4. Interactive Cockpit Card (webview.html): display confidence meter, bias flags, SCQA tabs, live sources, 5 Whys, Steelman, and Pre-Mortem.
-5. Add typo triggers (critcal, critial, anlyze, factchek, socratc), Free Search multi-hop handoff, and forbid "no relevant skills found".`,
         features: [
           ['Execution Mode', 'Hybrid online + 100% offline fallback, zero API keys, tuned for Gemma 4B.'],
           ['SCQA Decision Framing', 'Structures any prompt into Situation, Complication, Core Question, and Working Testable Hypothesis.'],
@@ -761,87 +504,6 @@ Requirements:
       return new URL('skills/' + name, baseHref).href;
     }
 
-    // Panel Navigation
-    const panelMeta = {
-      skills: ['Agent Skills for Gemma 4B', 'Click any skill card to view its full feature list, install link, and reproduction prompt.'],
-      prompt: ['Gemma 4B System Prompt', 'Paste this system prompt into Google AI Edge Gallery so Gemma routes cleanly and answers exact questions.'],
-      reproduce: ['How to Reproduce Every Skill', 'Optimized architectural prompts you can paste into any AI to rebuild or customize each skill.']
-    };
-    const tabBtns = document.querySelectorAll('[data-tab]');
-    const panels = {
-      skills: document.getElementById('panel-skills'),
-      prompt: document.getElementById('panel-prompt'),
-      reproduce: document.getElementById('panel-reproduce')
-    };
-    function switchPanel(name) {
-      if (!panels[name]) return;
-      Object.keys(panels).forEach((k) => {
-        panels[k].classList.toggle('active', k === name);
-      });
-      tabBtns.forEach((b) => {
-        const on = b.getAttribute('data-tab') === name;
-        b.classList.toggle('active-tab', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      document.getElementById('pageTitle').textContent = panelMeta[name][0];
-      document.getElementById('pageSub').textContent = panelMeta[name][1];
-    }
-    tabBtns.forEach((b) => b.addEventListener('click', () => switchPanel(b.getAttribute('data-tab'))));
-    document.querySelectorAll('[data-nav]').forEach((a) => {
-      a.addEventListener('click', (e) => {
-        e.preventDefault();
-        switchPanel(a.getAttribute('data-nav'));
-      });
-    });
-
-    // Populate System Prompt
-    document.getElementById('sysPromptPre').textContent = SYSTEM_PROMPT;
-    const copySysBtn = document.getElementById('copySysPromptBtn');
-    copySysBtn.addEventListener('click', () => {
-      if (navigator.clipboard) navigator.clipboard.writeText(SYSTEM_PROMPT);
-      copySysBtn.textContent = 'Copied Prompt!';
-      setTimeout(() => { copySysBtn.textContent = 'Copy System Prompt'; }, 1500);
-    });
-
-    // Populate Reproduce Panel
-    const reproList = document.getElementById('reproList');
-    SKILLS.forEach((s, idx) => {
-      const box = document.createElement('div');
-      box.className = 'surface-box';
-      const head = document.createElement('div');
-      head.className = 'box-head';
-      const h3 = document.createElement('h3');
-      h3.textContent = String(idx + 1).padStart(2, '0') + '. ' + s.title + ' (' + s.name + ')';
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'btn';
-      btn.textContent = 'Copy Blueprint';
-      btn.addEventListener('click', () => {
-        if (navigator.clipboard) navigator.clipboard.writeText(s.reproducePrompt);
-        btn.textContent = 'Copied!';
-        setTimeout(() => { btn.textContent = 'Copy Blueprint'; }, 1400);
-      });
-      head.appendChild(h3);
-      head.appendChild(btn);
-
-      const pre = document.createElement('pre');
-      pre.className = 'prompt-pre';
-      pre.textContent = s.reproducePrompt;
-
-      box.appendChild(head);
-      box.appendChild(pre);
-      reproList.appendChild(box);
-    });
-
-    const copyAllReproBtn = document.getElementById('copyAllReproBtn');
-    copyAllReproBtn.addEventListener('click', () => {
-      const combined = SKILLS.map((s) => '=== ' + s.title.toUpperCase() + ' (' + s.name + ') ===\n' + s.reproducePrompt).join('\n\n');
-      if (navigator.clipboard) navigator.clipboard.writeText(combined);
-      copyAllReproBtn.textContent = 'Copied All 6!';
-      setTimeout(() => { copyAllReproBtn.textContent = 'Copy All 6 Blueprints'; }, 1600);
-    });
-
-    // Render Skill Cards
     function renderCategory(containerId, list) {
       const el = document.getElementById(containerId);
       list.forEach((s) => {
@@ -849,7 +511,7 @@ Requirements:
         card.className = 'skill-card';
         card.setAttribute('role', 'button');
         card.setAttribute('tabindex', '0');
-        card.setAttribute('aria-label', s.title + ' — click to view feature list and reproduction prompt');
+        card.setAttribute('aria-label', s.title + ' — click to view feature list');
         card.innerHTML =
           '<div>' +
             '<h3>' + s.title + '</h3>' +
@@ -873,40 +535,22 @@ Requirements:
     renderCategory('originalGrid', SKILLS.filter((s) => s.category === 'original'));
     renderCategory('communityGrid', SKILLS.filter((s) => s.category === 'community'));
 
-    // Modal Logic
     const backdrop = document.getElementById('modalBackdrop');
     const modalCat = document.getElementById('modalCat');
     const modalTitle = document.getElementById('modalTitle');
     const modalUrlCode = document.getElementById('modalUrlCode');
     const modalCopyBtn = document.getElementById('modalCopyBtn');
     const modalLinks = document.getElementById('modalLinks');
+    const manifestHeading = document.getElementById('manifestHeading');
     const modalFeatures = document.getElementById('modalFeatures');
-    const modalReproBox = document.getElementById('modalReproBox');
-    const modalReproPre = document.getElementById('modalReproPre');
-    const modalTabFeat = document.getElementById('modalTabFeat');
-    const modalTabRepro = document.getElementById('modalTabRepro');
-    const modalCopyReproBtn = document.getElementById('modalCopyReproBtn');
     let activeUrl = '';
-    let activeRepro = '';
-
-    function setModalMode(mode) {
-      const showFeat = mode === 'feat';
-      modalFeatures.style.display = showFeat ? 'block' : 'none';
-      modalReproBox.style.display = showFeat ? 'none' : 'block';
-      modalTabFeat.classList.toggle('active-tab', showFeat);
-      modalTabRepro.classList.toggle('active-tab', !showFeat);
-    }
-    modalTabFeat.addEventListener('click', () => setModalMode('feat'));
-    modalTabRepro.addEventListener('click', () => setModalMode('repro'));
 
     function openModal(skill) {
       activeUrl = skillUrlFor(skill.name);
-      activeRepro = skill.reproducePrompt;
       modalCat.textContent = skill.category === 'original' ? 'Original Concepts' : 'Community-Inspired Builds';
       modalTitle.textContent = skill.title;
       modalUrlCode.textContent = activeUrl;
       modalCopyBtn.textContent = 'Copy Install URL';
-      modalTabFeat.textContent = 'Feature List (' + skill.features.length + ')';
 
       let linksHtml =
         '<a href="' + activeUrl + '/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>' +
@@ -916,12 +560,11 @@ Requirements:
       }
       modalLinks.innerHTML = linksHtml;
 
+      manifestHeading.textContent = 'Features (' + skill.features.length + ')';
       modalFeatures.innerHTML = skill.features.map((f, i) => {
         const num = String(i + 1).padStart(2, '0');
         return '<li><span class="idx">' + num + '.</span><span><strong>' + f[0] + ':</strong> ' + f[1] + '</span></li>';
       }).join('');
-      modalReproPre.textContent = activeRepro;
-      setModalMode('feat');
 
       backdrop.classList.add('open');
       document.getElementById('modalCloseBtn').focus();
@@ -943,12 +586,6 @@ Requirements:
       if (navigator.clipboard && activeUrl) navigator.clipboard.writeText(activeUrl);
       modalCopyBtn.textContent = 'Copied URL!';
       setTimeout(() => { modalCopyBtn.textContent = 'Copy Install URL'; }, 1500);
-    });
-
-    modalCopyReproBtn.addEventListener('click', () => {
-      if (navigator.clipboard && activeRepro) navigator.clipboard.writeText(activeRepro);
-      modalCopyReproBtn.textContent = 'Copied!';
-      setTimeout(() => { modalCopyReproBtn.textContent = 'Copy Prompt'; }, 1500);
     });
 
     const copyAllBtn = document.getElementById('copyAllBtn');
