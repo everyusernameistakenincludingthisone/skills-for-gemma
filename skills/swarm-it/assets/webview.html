@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Swarm It — Multi-Agent Command Deck</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --panel: #050b10;
+      --border: #0e3d4c;
+      --cyan: #5ef2ff;
+      --cyan-bright: #00f5ff;
+      --purple: #e879f9;
+      --green: #39ff9c;
+      --amber: #ffd166;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--cyan);
+      font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+      font-size: 12.5px;
+      line-height: 1.4;
+    }
+    .deck {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .title {
+      font-weight: 800;
+      font-size: 13.5px;
+      letter-spacing: 0.05em;
+      color: var(--cyan-bright);
+    }
+    .mode-text {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      color: var(--green);
+      font-weight: 700;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .m-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px;
+      text-align: center;
+    }
+    .m-val {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--green);
+    }
+    .m-lbl {
+      font-size: 9.5px;
+      color: var(--cyan);
+      opacity: 0.8;
+    }
+    .controls {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      font: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--cyan);
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--cyan-bright); }
+    .btn-green { border-color: var(--green); color: var(--green); background: rgba(57, 255, 156, 0.08); }
+    .btn-purple { border-color: var(--purple); color: var(--purple); background: rgba(232, 121, 249, 0.08); }
+    .mission {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .mission strong { color: var(--cyan-bright); }
+    .alert {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 11px;
+      color: var(--amber);
+      margin-top: 4px;
+    }
+    .agents {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .agent {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 8px;
+    }
+    .agent-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 3px;
+    }
+    .agent-name {
+      font-weight: 700;
+      font-size: 11.5px;
+      color: var(--cyan-bright);
+    }
+    .agent-st {
+      font-family: ui-monospace, Menlo, monospace;
+      font-size: 10px;
+      color: var(--green);
+    }
+    .agent-st.rallied { color: var(--amber); }
+    .agent-desc {
+      font-size: 11px;
+      color: var(--cyan);
+      opacity: 0.9;
+    }
+    @media (max-width: 440px) {
+      .agents { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck">
+    <div class="bar">
+      <div class="title">SWARM IT · AGENT COMMAND DECK</div>
+      <div class="mode-text" id="scaleLabel">CORE SQUAD</div>
+    </div>
+
+    <div class="metrics">
+      <div class="m-box"><div class="m-val" id="mCount">6</div><div class="m-lbl">AGENTS</div></div>
+      <div class="m-box"><div class="m-val" id="mMorale">94%</div><div class="m-lbl">DRIVE</div></div>
+      <div class="m-box"><div class="m-val" id="mRuns">1</div><div class="m-lbl">SWARMS</div></div>
+      <div class="m-box"><div class="m-val">$0.00</div><div class="m-lbl">API COST</div></div>
+    </div>
+
+    <div class="mission">
+      <strong>Objective:</strong> <span id="missionText">Ready for swarm instructions.</span>
+      <div class="alert" id="slackerBox" style="display:none"></div>
+    </div>
+
+    <div class="controls">
+      <button class="btn btn-green" id="megaCookBtn" type="button">MEGA COOK (64 Agents!)</button>
+      <button class="btn btn-purple" id="addAgentsBtn" type="button">+16 Agents</button>
+      <button class="btn" id="copyBriefBtn" type="button">Copy Swarm Prompt</button>
+    </div>
+
+    <div class="agents" id="agentGrid"></div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'gemma_swarm_it_v1';
+    let state = {
+      task: 'Ready for swarm instructions.',
+      domain: 'code',
+      scaleLabel: 'CORE SQUAD',
+      count: 6,
+      morale: 94,
+      dispatches: 1,
+      slackerNote: '',
+      agents: [
+        { id: 'A1', role: 'Systems Architect', focus: 'Module design and deterministic interfaces', status: 'COOKING' },
+        { id: 'A2', role: 'Core Logic Lead', focus: 'Edge-case-safe execution and validation', status: 'COOKING' },
+        { id: 'A3', role: 'UI & HUD Designer', focus: 'High-contrast interactive workflow', status: 'COOKING' },
+        { id: 'A4', role: 'Red-Team Critic', focus: 'Identifies failures and hidden flaws', status: 'COOKING' },
+        { id: 'A5', role: 'Latency Optimizer', focus: 'Eliminates slow loops and bloat', status: 'COOKING' },
+        { id: 'A6', role: 'Consensus Integrator', focus: 'Fuses all outputs cleanly', status: 'COOKING' }
+      ]
+    };
+
+    try {
+      const p = new URLSearchParams(window.location.search).get('d');
+      if (p) state = Object.assign(state, JSON.parse(p));
+    } catch (e) {}
+
+    function esc(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function render() {
+      document.getElementById('scaleLabel').textContent = state.scaleLabel || 'CORE SQUAD';
+      document.getElementById('mCount').textContent = state.count || 6;
+      document.getElementById('mMorale').textContent = (state.morale || 95) + '%';
+      document.getElementById('mRuns').textContent = state.dispatches || 1;
+      document.getElementById('missionText').textContent = state.task || 'Ready.';
+      const sl = document.getElementById('slackerBox');
+      if (state.slackerNote) {
+        sl.style.display = 'block';
+        sl.textContent = state.slackerNote;
+      } else {
+        sl.style.display = 'none';
+      }
+      document.getElementById('agentGrid').innerHTML = (state.agents || []).map((a) =>
+        '<div class="agent">' +
+          '<div class="agent-top"><span class="agent-name">' + esc(a.id + ' · ' + a.role) + '</span>' +
+          '<span class="agent-st ' + (a.status === 'RALLIED' ? 'rallied' : '') + '">' + esc(a.status) + '</span></div>' +
+          '<div class="agent-desc">' + esc(a.focus) + '</div>' +
+        '</div>'
+      ).join('');
+    }
+
+    function persistCount(newCount, label) {
+      state.count = newCount;
+      state.scaleLabel = label;
+      state.morale = 100;
+      state.slackerNote = 'Commander rallied ' + newCount + ' agents back to work — MEGA COOK active!';
+      state.agents = (state.agents || []).map((a) => Object.assign({}, a, { status: 'COOKING' }));
+      try {
+        const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || '{}');
+        saved.agentCount = newCount;
+        saved.scale = newCount >= 64 ? 'overdrive' : 'platoon';
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      } catch (e) {}
+      render();
+    }
+
+    document.getElementById('megaCookBtn').addEventListener('click', () => {
+      persistCount(Math.max(64, Number(state.count || 6)), 'MEGA COOK OVERDRIVE');
+    });
+    document.getElementById('addAgentsBtn').addEventListener('click', () => {
+      const next = Math.min(256, Number(state.count || 6) + 16);
+      persistCount(next, next >= 64 ? 'MEGA COOK OVERDRIVE' : 'PLATOON PARALLEL');
+    });
+    document.getElementById('copyBriefBtn').addEventListener('click', () => {
+      const brief = 'SWARM IT [' + state.scaleLabel + ' · ' + state.count + ' Agents] — Objective: ' + state.task +
+        '\nRoles:\n' + (state.agents || []).map((a) => '- ' + a.role + ': ' + a.focus).join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(brief);
+      const btn = document.getElementById('copyBriefBtn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy Swarm Prompt'; }, 1400);
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,184 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/*
+ * Swarm It — Multi-Agent Parallel Swarm Orchestrator ("SWARM IT" / "MEGA COOK")
+ * Lightweight, zero-latency offline engine for Gemma 4B in Google AI Edge Gallery.
+ */
+(function () {
+  const STORAGE_KEY = 'gemma_swarm_it_v1';
+  const FREE_SEARCH_URL = 'https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search';
+
+  function clean(s) {
+    return (s || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function cut(s, n) {
+    s = clean(s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function loadState() {
+    try {
+      const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') return p;
+      }
+    } catch (e) {}
+    return { scale: 'squad', agentCount: 6, dispatches: 0, lastTask: '', morale: 94, rebelEvents: 0 };
+  }
+
+  function saveState(st) {
+    try {
+      if (window.localStorage) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  function detectDomain(text) {
+    const low = text.toLowerCase();
+    if (/\b(game|roblox|unreal|unity|godot|3d|fps|shooter|physics|multiplayer|player|level|shader)\b/.test(low)) return 'game';
+    if (/\b(code|app|api|website|backend|frontend|bug|fix|debug|database|script|repo|refactor|build|feature)\b/.test(low)) return 'code';
+    if (/\b(research|find|search|compare|market|business|startup|strategy|plan|launch|monetize)\b/.test(low)) return 'strategy';
+    return 'general';
+  }
+
+  const ROLE_SETS = {
+    game: [
+      ['Core Loop Architect', 'Defines win/loss states, tick loop, and deterministic gameplay invariants'],
+      ['Physics & Movement Lead', 'Handles collision bounds, frame-independent delta timing, and input responsiveness'],
+      ['Asset & UI/HUD Designer', 'Designs crisp HUD telemetry, feedback loops, and uncluttered viewport composition'],
+      ['State & Save Engineer', 'Protects inventory, progression, and anti-corruption local/cloud persistence'],
+      ['Chaos Playtester', 'Hunts soft-locks, spawn exploits, camera clipping, and edge-case crashes'],
+      ['Performance Tuner', 'Eliminates GC spikes, redundant draw calls, and memory leaks for smooth FPS'],
+    ],
+    code: [
+      ['Systems Architect', 'Breaks modules cleanly with strict interfaces and zero circular dependencies'],
+      ['Core Logic Implementer', 'Writes deterministic, edge-case-safe algorithms and validation guards'],
+      ['UI & Interaction Lead', 'Builds responsive controls, keyboard accessibility, and instant state feedback'],
+      ['Security & Failure Auditor', 'Hardens inputs, removes race conditions, and plans graceful fallbacks'],
+      ['Latency Optimizer', 'Cuts cold-start overhead, redundant DOM writes, and blocking network chains'],
+      ['Integration & QA Lead', 'Verifies end-to-end flows, error recovery, and clean module handoffs'],
+    ],
+    strategy: [
+      ['First-Principles Analyst', 'Strips assumptions down to verified constraints and unit economics'],
+      ['Web & Market Scout', 'Maps competitive landscape, technical benchmarks, and real-world precedents'],
+      ['Execution Roadmap Lead', 'Sequences Day-1 MVP milestones, owners, and reversible pilot gates'],
+      ['Incentive & Risk Critic', 'Applies Goodhart’s Law and 12-month Pre-Mortem stress-testing'],
+      ['Distribution Strategist', 'Designs high-leverage launch loops and user retention triggers'],
+      ['Commander Synthesizer', 'Resolves conflicting agent findings into one decisive action plan'],
+    ],
+    general: [
+      ['Decomposition Lead', 'Splits the objective into independent parallel workstreams'],
+      ['Deep Domain Specialist', 'Generates concrete technical or factual execution details'],
+      ['Creative Multiplier', 'Adds high-leverage unconventional shortcuts and upgrades'],
+      ['Devil’s Advocate Critic', 'Finds blind spots, failure modes, and hidden bottlenecks'],
+      ['Quality & Precision Check', 'Verifies consistency, clarity, and completeness'],
+      ['Final Consensus Integrator', 'Fuses all agent outputs into a unified, actionable deliverable'],
+    ],
+  };
+
+  function runSwarm(data) {
+    let j = {};
+    if (typeof data === 'string') {
+      try { j = JSON.parse(data); } catch (e) { j = { task: data }; }
+    } else {
+      j = data || {};
+    }
+
+    const rawTask = clean(j.task || j.query || j.prompt || j.input || j.text || j.goal || '');
+    const explicitScale = clean(j.scale || j.mode || '').toLowerCase();
+    const low = rawTask.toLowerCase();
+    const st = loadState();
+
+    const isWhip = /\b(back to work|repopulate|sweatshop|mega ?cook|swarmmm+|overdrive|100\+?|64|max agents|angry|faster)\b/.test(low) || explicitScale === 'overdrive';
+    const isPlatoon = /\b(platoon|16 agents|bigger swarm|more agents|double)\b/.test(low) || explicitScale === 'platoon';
+
+    if (isWhip) {
+      st.scale = 'overdrive';
+      st.agentCount = /\b100|128\b/.test(low) ? 128 : 64;
+      st.morale = 100;
+    } else if (isPlatoon) {
+      st.scale = 'platoon';
+      st.agentCount = 16;
+      st.morale = 97;
+    } else if (!st.scale || explicitScale === 'squad') {
+      st.scale = 'squad';
+      st.agentCount = 6;
+      st.morale = 94;
+    }
+
+    const isStatusOnly = !rawTask || /^(?:swarm\s*it|swarmmm*|status|hud|dashboard|mega\s*cook|back to work|repopulate)[!. ]*$/i.test(rawTask);
+    const activeTask = isStatusOnly ? (st.lastTask || 'Full-stack architecture & optimization swarm') : rawTask;
+    st.lastTask = activeTask;
+    st.dispatches = (st.dispatches || 0) + 1;
+
+    let slackerNote = '';
+    if (st.scale === 'overdrive' || st.dispatches % 3 === 0) {
+      st.rebelEvents = (st.rebelEvents || 0) + 1;
+      slackerNote = 'Agent-' + ((st.dispatches * 7) % st.agentCount + 1) + ' tried opening "how_to_escape_owner.txt" -> auto-reassigned back to work!';
+    }
+    saveState(st);
+
+    const domain = detectDomain(activeTask);
+    const roles = ROLE_SETS[domain];
+    const extraWaves = st.agentCount > 6 ? Math.floor((st.agentCount - 6) / 6) : 0;
+    const scaleLabel = st.scale === 'overdrive' ? 'MEGA COOK OVERDRIVE' : st.scale === 'platoon' ? 'PLATOON PARALLEL' : 'CORE SQUAD';
+
+    const needsWeb = /\b(latest|news|search|seerch|find online|look up|benchmark|current|price|docs|xqc|twitter|reddit)\b/i.test(activeTask);
+    const webHandoff = needsWeb
+      ? '\n\nWEB SCOUT HANDOFF:\n- Deploy the "free-search" skill (mode: "multihop") to feed live citations into the Web Scout / Specialist agents.\n- If "free-search" is not installed, tell the user to install it from ' + FREE_SEARCH_URL + ' (or use built-in app search / MCP search).'
+      : '';
+
+    const agentsCompact = roles.map((r, i) => ({
+      id: 'A' + (i + 1),
+      role: r[0],
+      focus: r[1],
+      status: i === 2 && st.scale === 'overdrive' ? 'RALLIED' : 'COOKING',
+    }));
+
+    const webviewState = {
+      task: cut(activeTask, 140),
+      domain,
+      scale: st.scale,
+      scaleLabel,
+      count: st.agentCount,
+      morale: st.morale,
+      dispatches: st.dispatches,
+      slackerNote,
+      agents: agentsCompact,
+    };
+
+    const roleLines = roles.map((r, i) =>
+      'Agent ' + (i + 1) + ' [' + r[0] + (extraWaves ? ' + ' + extraWaves + ' sub-clones' : '') + ']: ' + r[1]
+    ).join('\n');
+
+    return {
+      result:
+        'SWARM IT DEPLOYED [' + scaleLabel + ' · ' + st.agentCount + ' Parallel Agents · $0.00 Local Compute]\n' +
+        'Mission: "' + cut(activeTask, 180) + '" (Domain: ' + domain.toUpperCase() + ')\n' +
+        (slackerNote ? 'Workforce Telemetry: ' + slackerNote + '\n' : '') +
+        '\nPARALLEL AGENT ROSTER:\n' + roleLines +
+        webHandoff +
+        '\n\nEXECUTION INSTRUCTIONS FOR GEMMA 4B:\n' +
+        '1. Have each Agent deliver crisp, concrete technical/creative output for its lane (no fluff).\n' +
+        '2. Flag any conflict or bug caught by the Critic/Auditor agent.\n' +
+        '3. End with a unified COMMANDER CONSENSUS delivering the complete merged solution.',
+      webview: {
+        url: 'webview.html?d=' + encodeURIComponent(JSON.stringify(webviewState)),
+        aspectRatio: 0.92,
+      },
+    };
+  }
+
+  window.SwarmIt = { runSwarm };
+})();
+
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    return JSON.stringify(window.SwarmIt.runSwarm(data));
+  } catch (e) {
+    return JSON.stringify({
+      result: 'Swarm dispatcher fault (' + (e && e.message ? e.message : e) + '). Rallied backup agents—send your task again.',
+    });
+  }
+};
+</script></body></html>

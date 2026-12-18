@@ -578,7 +578,11 @@
     return out.join('\n');
   }
 
-  function gameStatus(pos) {
+  function posKey(fen) {
+    return String(fen || '').split(/\s+/).slice(0, 4).join(' ');
+  }
+
+  function gameStatus(pos, posHistory) {
     const legal = genLegalMoves(pos);
     const kSq = findKing(pos.board, pos.turn);
     const inCheck = kSq >= 0 && isSquareAttacked(pos.board, kSq, -pos.turn);
@@ -587,7 +591,41 @@
       return { over: true, outcome: 'stalemate', winner: 0 };
     }
     if (pos.halfmove >= 100) return { over: true, outcome: 'draw50', winner: 0 };
+    if (Array.isArray(posHistory) && posHistory.length) {
+      const curKey = posKey(toFEN(pos));
+      let reps = 0;
+      for (const k of posHistory) if (k === curKey) reps++;
+      if (reps >= 3) return { over: true, outcome: 'threefold repetition', winner: 0 };
+    }
     return { over: false, inCheck };
+  }
+
+  function replayFromUci(uciList, aiSide) {
+    let pos = parseFEN(START_FEN);
+    const uciHistory = [];
+    const sanHistory = [];
+    const posHistory = [posKey(START_FEN)];
+    for (const uci of (uciList || [])) {
+      const legal = genLegalMoves(pos);
+      const mv = legal.find((m) => moveToUCI(m) === uci);
+      if (!mv) break;
+      sanHistory.push(moveToSAN(pos, mv, legal));
+      uciHistory.push(uci);
+      pos = makeMove(pos, mv);
+      posHistory.push(posKey(toFEN(pos)));
+    }
+    return {
+      fen: toFEN(pos),
+      aiSide,
+      uciHistory,
+      sanHistory,
+      posHistory,
+      lastMove: uciHistory[uciHistory.length - 1] || '',
+      evalCp: 0,
+      depth: 0,
+      nodes: 0,
+      awaitingSetup: false,
+    };
   }
 
   function loadGame() {
@@ -595,10 +633,13 @@
       const raw = window.localStorage && window.localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const g = JSON.parse(raw);
-        if (g && g.fen) return g;
+        if (g && g.fen) {
+          if (!Array.isArray(g.posHistory)) g.posHistory = [posKey(g.fen)];
+          return g;
+        }
       }
     } catch (e) {}
-    return { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
+    return { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], posHistory: [posKey(START_FEN)], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
   }
 
   function saveGame(g) {
@@ -634,12 +675,12 @@
     const low = input.toLowerCase();
     let game = loadGame();
 
-    const asksWhite = /\bwhite\b/.test(low);
-    const asksBlack = /\bblack\b/.test(low);
+    const asksWhite = /\b(wh?ite|play wh?ite|i am wh?ite|i'll be wh?ite|ill be wh?ite|be wh?ite)\b/.test(low);
+    const asksBlack = /\b(blac?k|play blac?k|i am blac?k|i'll be blac?k|ill be blac?k|be blac?k)\b/.test(low);
     const asksUserFirst = /\b(i go first|i'll go first|ill go first|me first|user first|i start|i'll start|go first)\b/.test(low) && !/\b(you|ai|he|engine|computer|bot)\s+(go|goes|move|moves|start|starts)?\s*first\b/.test(low);
     const asksAiFirst = /\b(you go first|you first|you start|ai first|ai goes first|he goes first|he first|engine first|bot first|let you start|let ai start|second)\b/.test(low);
     const hasSideOrOrder = asksWhite || asksBlack || asksUserFirst || asksAiFirst;
-    const isSetupTrigger = !input || /\b(setup|ask|new|restart|reset|start|play chess|chess)\b/.test(low);
+    const isSetupTrigger = !input || /\b(setup|ask|new|restart|reset|start|strat|paly|play ch?e?ss?|ch?e?ss?)\b/.test(low);
 
     if ((asksBlack && asksUserFirst) || (asksWhite && asksAiFirst)) {
       game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
@@ -658,6 +699,7 @@
         aiSide: aiPlaysWhite ? 1 : -1,
         uciHistory: [],
         sanHistory: [],
+        posHistory: [posKey(START_FEN)],
         lastMove: '',
         evalCp: 0,
         depth: 0,
@@ -666,12 +708,13 @@
       };
       if (aiPlaysWhite) {
         const pos = parseFEN(game.fen);
-        const aiRes = findBestMove(pos, game.uciHistory, 1000);
+        const aiRes = findBestMove(pos, game.uciHistory, 500);
         const san = moveToSAN(pos, aiRes.move);
         const uci = moveToUCI(aiRes.move);
         game.fen = toFEN(makeMove(pos, aiRes.move));
         game.uciHistory.push(uci);
         game.sanHistory.push(san);
+        game.posHistory.push(posKey(game.fen));
         game.lastMove = uci;
         game.evalCp = aiRes.evalCp;
         game.depth = aiRes.depth;
@@ -722,9 +765,31 @@
       };
     }
 
+    if (/\b(s[ea]{1,2}rch|fide|grandmaster|tournament|history|wikipedia|who won|world champion)\b/.test(low)) {
+      return {
+        result: 'For live chess history, FIDE ratings, or external tournament lookups, invoke the "free-search" skill (mode: "multihop") with the user query. ' +
+          'If "free-search" is not installed, tell the user to install it from https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search (or use built-in app search / MCP search).',
+        webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 },
+      };
+    }
+
+    if (/\bundo\b/.test(low)) {
+      const minKeep = game.aiSide === 1 ? 1 : 0;
+      const stepBack = (game.uciHistory || []).length - minKeep >= 2 ? 2 : ((game.uciHistory || []).length - minKeep >= 1 ? 1 : 0);
+      if (!stepBack) {
+        return { result: 'Already at the start of the match—nothing to undo.', webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 } };
+      }
+      game = replayFromUci(game.uciHistory.slice(0, game.uciHistory.length - stepBack), game.aiSide);
+      saveGame(game);
+      return {
+        result: 'Undid last ' + stepBack + ' half-move(s). Your turn:\n\n' + renderAscii(parseFEN(game.fen)),
+        webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 },
+      };
+    }
+
     if (/\b(export|download|pgn|outcome|save game)\b/.test(low)) {
       const posNow = parseFEN(game.fen);
-      const stNow = gameStatus(posNow);
+      const stNow = gameStatus(posNow, game.posHistory);
       let resToken = '*';
       let term = 'Game in progress';
       if (stNow.over) {
@@ -761,7 +826,7 @@
 
     if (/\bresign\b/.test(low)) {
       const prev = Object.assign({}, game, { awaitingSetup: false });
-      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
+      game = { fen: START_FEN, aiSide: -1, uciHistory: [], sanHistory: [], posHistory: [posKey(START_FEN)], lastMove: '', evalCp: 0, depth: 0, nodes: 0, awaitingSetup: true };
       saveGame(game);
       return {
         result: 'You resigned! The AI claims victory and survives. Say "play chess" anytime for a rematch (or tap Export on the card to save the game outcome).',
@@ -771,7 +836,7 @@
 
     const pos = parseFEN(game.fen);
     if (/\bhint\b/.test(low)) {
-      const hintRes = findBestMove(pos, game.uciHistory, 700);
+      const hintRes = findBestMove(pos, game.uciHistory, 320);
       const hintSan = hintRes.move ? moveToSAN(pos, hintRes.move) : 'none';
       return {
         result: 'Grandmaster Engine Hint for your side: ' + hintSan + ' (' + (hintRes.move ? moveToUCI(hintRes.move) : '') +
@@ -781,7 +846,7 @@
     }
 
     if (pos.turn === game.aiSide) {
-      const aiRes = findBestMove(pos, game.uciHistory, 1050);
+      const aiRes = findBestMove(pos, game.uciHistory, 500);
       if (!aiRes.move) {
         return { result: 'Game is already over.', webview: { url: formatWebviewUrl(game), aspectRatio: 0.82 } };
       }
@@ -819,9 +884,10 @@
     game.fen = toFEN(afterHuman);
     game.uciHistory.push(humanUci);
     game.sanHistory.push(humanSan);
+    game.posHistory.push(posKey(game.fen));
     game.lastMove = humanUci;
 
-    const stAfterHuman = gameStatus(afterHuman);
+    const stAfterHuman = gameStatus(afterHuman, game.posHistory);
     if (stAfterHuman.over) {
       game.evalCp = stAfterHuman.outcome === 'checkmate' ? -19000 : 0;
       saveGame(game);
@@ -834,20 +900,21 @@
     }
 
     // AI thinks at full power!
-    const aiRes = findBestMove(afterHuman, game.uciHistory, 1050);
+    const aiRes = findBestMove(afterHuman, game.uciHistory, 500);
     const aiSan = moveToSAN(afterHuman, aiRes.move);
     const aiUci = moveToUCI(aiRes.move);
     const afterAi = makeMove(afterHuman, aiRes.move);
     game.fen = toFEN(afterAi);
     game.uciHistory.push(aiUci);
     game.sanHistory.push(aiSan);
+    game.posHistory.push(posKey(game.fen));
     game.lastMove = aiUci;
     game.evalCp = aiRes.evalCp;
     game.depth = aiRes.depth;
     game.nodes = aiRes.nodes;
     saveGame(game);
 
-    const stAfterAi = gameStatus(afterAi);
+    const stAfterAi = gameStatus(afterAi, game.posHistory);
     const evalPawns = (aiRes.evalCp / 100).toFixed(2);
     const statusLine = stAfterAi.over
       ? (stAfterAi.outcome === 'checkmate' ? 'CHECKMATE! The AI wins and survives!' : 'Game drawn by ' + stAfterAi.outcome + '.')

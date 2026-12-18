@@ -121,12 +121,22 @@
         ? 'Contingency B: Engage safe-mode fallback state immediately, preserve current telemetry, and halt non-essential processes.'
         : 'Contingency B: Time-box this path to one focused sprint; if telemetry misses target by >20%, pivot cleanly to the reversible hybrid option.';
 
+    const detectedMetrics = [...new Set((input.match(/\b\d+(?:\.\d+)?%|\b\d+\s*(?:ms|s|sec|gb|mb|req|rps|usd|\$|days?|weeks?|hours?)\b/gi) || []))].slice(0, 4);
+    const needsLiveWeb = /\b(latest|current|news|price|weather|s[ea]{1,2}rch|look up|verify online|benchmark|release notes|https?:\/\/)\b/i.test(low);
+
+    if (detectedMetrics.length) {
+      bottlenecks.unshift('Measured telemetry flags (' + detectedMetrics.join(', ') + ') indicate hard operating thresholds that will fail first under variance.');
+    }
+
     const anticipations = [
       /\b(code|app|build|system|skill)\b/.test(low)
         ? 'Pre-simulation: Check offline/edge-case recovery and state persistence before adding extra features.'
         : 'Pre-simulation: Define the exact failure threshold that triggers Contingency B before starting.',
       'Next diagnostic ready: Ask me to switch to Tactical Red-Team ("combat protocol") to try to break this plan, or Stealth ("stealth mode") for bare-metal execution.',
     ];
+    if (needsLiveWeb) {
+      anticipations.push('LIVE TELEMETRY ROUTE: Invoke the "free-search" skill (mode: "multihop") to acquire live web data before finalizing numbers. If "free-search" is not installed, advise the user to install it from https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search (or use built-in app search / MCP search).');
+    }
 
     return {
       query: cut(input, 160),
@@ -178,7 +188,7 @@
     }
 
     // Stand down / deactivate
-    if (explicitProto === 'standdown' || /\b(stand down|deactivate jarvis|turn off jarvis|disable jarvis|exit jarvis)\b/.test(low)) {
+    if (explicitProto === 'standdown' || /\b(stand down|deactivate j\.?a\.?r\.?v\.?i\.?s\.?|deactivate javis|turn off jarvis|disable jarvis|exit jarvis)\b/.test(low)) {
       state.active = false;
       saveState(state);
       return {
@@ -199,7 +209,7 @@
       state.protocol = 'architect';
     }
 
-    const isPureActivation = !rawInput || /^(?:hey\s+)?(?:activate|engage|start|enable|boot|wake up|hello|hi)?\s*j\.?a\.?r\.?v\.?i\.?s\.?(?:\s+mode|\s+persona)?[.!]?$/i.test(low) || explicitProto === 'status' || /\b(status report|diagnostic|hud|dashboard)\b/.test(low);
+    const isPureActivation = !rawInput || /^(?:hey\s+)?(?:activate|engage|start|enable|boot|wake up|hello|hi)?\s*(?:j\.?a\.?r\.?v\.?i\.?s\.?|javis|jarivs|jravis)(?:\s+mode|\s+persona)?[.!]?$/i.test(low) || explicitProto === 'status' || /\b(status report|diagn[o]?stic|hud|dashboard)\b/.test(low);
 
     if (isPureActivation) {
       const proto = PROTOCOLS[state.protocol] || PROTOCOLS.architect;

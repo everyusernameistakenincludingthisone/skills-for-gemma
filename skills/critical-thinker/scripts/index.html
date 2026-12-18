@@ -28,7 +28,7 @@
 
   function timed(url, opts, ms) {
     const c = new AbortController();
-    const t = setTimeout(() => c.abort(), ms || 4500);
+    const t = setTimeout(() => c.abort(), ms || 3000);
     return fetch(
       url,
       Object.assign({ signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }, opts || {})
@@ -93,7 +93,7 @@
 
   async function searchDDG(q) {
     const target = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=wt-wt';
-    const r = await timed('https://r.jina.ai/' + target, {}, 4800);
+    const r = await timed('https://r.jina.ai/' + target, {}, 3000);
     if (!r.ok) return [];
     return parseJinaDDG(await r.text());
   }
@@ -102,7 +102,7 @@
     const r = await timed(
       'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=2&srsearch=' + encodeURIComponent(q),
       {},
-      3800
+      2600
     );
     if (!r.ok) return [];
     const j = await r.json();
@@ -115,7 +115,7 @@
       engine: 'Wikipedia',
     }));
     try {
-      const sr = await timed('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hits[0].title.replace(/ /g, '_')), {}, 3000);
+      const sr = await timed('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hits[0].title.replace(/ /g, '_')), {}, 2200);
       if (sr.ok) {
         const sj = await sr.json();
         if (sj && sj.extract) out[0].snippet = cut(sj.extract, 320);
@@ -125,7 +125,7 @@
   }
 
   async function ddgInstant(q) {
-    const r = await timed('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1', {}, 3500);
+    const r = await timed('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1', {}, 2600);
     if (!r.ok) return [];
     const j = await r.json();
     const out = [];
@@ -136,7 +136,7 @@
   }
 
   async function crossrefPapers(q) {
-    const r = await timed('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=2', {}, 4000);
+    const r = await timed('https://api.crossref.org/works?query=' + encodeURIComponent(q) + '&rows=2', {}, 2800);
     if (!r.ok) return [];
     const j = await r.json();
     const items = (j.message && j.message.items) || [];
@@ -153,7 +153,7 @@
   }
 
   async function hnDebates(q) {
-    const r = await timed('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(q) + '&hitsPerPage=2', {}, 3500);
+    const r = await timed('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(q) + '&hitsPerPage=2', {}, 2600);
     if (!r.ok) return [];
     const j = await r.json();
     return (j.hits || [])
@@ -169,21 +169,19 @@
   async function gatherWebEvidence(query, skipWeb) {
     if (skipWeb) return { online: false, sources: [], proSources: [], counterSources: [], queryCore: '' };
     const topics = extractSearchTopics(query);
-    const settled = await Promise.allSettled([
-      searchDDG(topics.factQuery),
-      searchDDG(topics.counterQuery),
-      wikiFacts(topics.core),
-      ddgInstant(topics.core),
-      crossrefPapers(topics.core),
-      hnDebates(topics.core),
+    const buckets = { ddgPro: [], ddgCon: [], wiki: [], inst: [], papers: [], hn: [] };
+    const jobs = [
+      searchDDG(topics.factQuery).then((v) => { buckets.ddgPro = v || []; }).catch(() => {}),
+      searchDDG(topics.counterQuery).then((v) => { buckets.ddgCon = v || []; }).catch(() => {}),
+      wikiFacts(topics.core).then((v) => { buckets.wiki = v || []; }).catch(() => {}),
+      ddgInstant(topics.core).then((v) => { buckets.inst = v || []; }).catch(() => {}),
+      crossrefPapers(topics.core).then((v) => { buckets.papers = v || []; }).catch(() => {}),
+      hnDebates(topics.core).then((v) => { buckets.hn = v || []; }).catch(() => {}),
+    ];
+    await Promise.race([
+      Promise.allSettled(jobs),
+      new Promise((resolve) => setTimeout(resolve, 3100)),
     ]);
-
-    const ddgPro = settled[0].status === 'fulfilled' ? settled[0].value : [];
-    const ddgCon = settled[1].status === 'fulfilled' ? settled[1].value : [];
-    const wiki = settled[2].status === 'fulfilled' ? settled[2].value : [];
-    const inst = settled[3].status === 'fulfilled' ? settled[3].value : [];
-    const papers = settled[4].status === 'fulfilled' ? settled[4].value : [];
-    const hn = settled[5].status === 'fulfilled' ? settled[5].value : [];
 
     const seen = new Set();
     const dedup = (arr, stance) => {
@@ -196,8 +194,8 @@
       return out;
     };
 
-    const proSources = dedup([...inst, ...wiki, ...ddgPro, ...papers], 'evidence');
-    const counterSources = dedup([...ddgCon, ...hn], 'counter');
+    const proSources = dedup([...buckets.inst, ...buckets.wiki, ...buckets.ddgPro, ...buckets.papers], 'evidence');
+    const counterSources = dedup([...buckets.ddgCon, ...buckets.hn], 'counter');
     const sources = [...proSources.slice(0, 4), ...counterSources.slice(0, 3)];
 
     return {
@@ -518,12 +516,12 @@
 
     const skipWeb = mode === 'offline' || /\b(offline|no internet|without web|local only)\b/.test(low);
     if (mode === 'auto' || !mode) {
-      if (/\b(one question at a time|step by step|socratic|coach me|walk me through)\b/.test(low)) mode = 'socratic';
+      if (/\b(one question at a time|step by step|socrat[i]?c|coach me|walk me through)\b/.test(low)) mode = 'socratic';
       else if (/\b(steelman|counterargument|devil'?s advocate|red team|opposite)\b/.test(low)) mode = 'steelman';
       else if (/\b(5 whys|five whys|root cause)\b/.test(low)) mode = '5whys';
       else if (/\b(pre-?mortem|what could go wrong|failure mode|second[- ]order)\b/.test(low)) mode = 'premortem';
       else if (/\b(first principles|bedrock)\b/.test(low)) mode = 'firstprinciples';
-      else if (/\b(fact check|fact-check|is it true|verify online)\b/.test(low)) mode = 'factcheck';
+      else if (/\b(fact[- ]?check|factchek|is it true|verify online)\b/.test(low)) mode = 'factcheck';
       else mode = 'assess';
     }
 
@@ -581,6 +579,10 @@
       ? web.sources.map((s, i) => (i + 1) + '. [' + s.engine + ' · ' + s.stance + '] ' + s.title + ' — ' + s.snippet + ' (' + s.url + ')')
       : ['Offline / no live web results available right now; rely strictly on logical audit and clearly mark empirical claims as unverified.'];
 
+    const freeSearchRoute = (!skipWeb && (!web.online || mode === 'factcheck' || /\b(deep search|multi[- ]?hop|verify|find more|search web)\b/i.test(low)))
+      ? '\n\nFREE SEARCH HANDOFF:\n- For multi-hop website verification on "' + cut(web.queryCore || dossier.query, 90) + '", invoke the "free-search" skill ({"query": "' + cut(web.queryCore || dossier.query, 90) + '", "mode": "multihop"}).\n- If "free-search" is not installed, tell the user to install it from https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search (or use built-in app web search / MCP search tools).'
+      : '';
+
     const resultText =
       'CRITICAL THINKING DOSSIER (' + mode.toUpperCase() + ' · Confidence ' + dossier.confidence + '% · ' + dossier.reversibility + ')\n\n' +
       '1. SCQA FRAME:\n' +
@@ -600,7 +602,8 @@
       '6. 5 WHYS & FIRST PRINCIPLES:\n' +
       dossier.fiveWhys.join('\n') + '\nFirst Principles: ' + dossier.firstPrinciples + '\n\n' +
       '7. PRE-MORTEM & WHAT WOULD CHANGE THE DECISION (Falsifiability):\n' +
-      dossier.preMortem.join('\n') + '\nWhat Would Change Decision:\n- ' + dossier.falsifiability.join('\n- ') + '\n\n' +
+      dossier.preMortem.join('\n') + '\nWhat Would Change Decision:\n- ' + dossier.falsifiability.join('\n- ') +
+      freeSearchRoute + '\n\n' +
       'Present a rigorous, objective critical-thinking breakdown grounded in these points, cite live web URLs where present, and clearly separate verified facts from assumptions.';
 
     return {

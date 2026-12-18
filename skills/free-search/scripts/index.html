@@ -1,0 +1,1009 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>
+/*
+ * Free Search — Multi-Hop Web Research, Anonymous Search, Scraping & Knowledge Engine
+ * 100% client-side, zero API keys, tuned for Gemma 4B (compatible with Gemma 2B/9B) in Google AI Edge Gallery.
+ */
+(function () {
+  const MAX_SNIPPET = 320;
+  const FREE_SEARCH_URL = 'https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search';
+
+  function decodeEntities(s) {
+    return (s || '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#0*39;|&apos;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&nbsp;/g, ' ');
+  }
+
+  function clean(s) {
+    return decodeEntities(s).replace(/\s+/g, ' ').trim();
+  }
+
+  function cut(s, n) {
+    s = clean(s);
+    return s.length > n ? s.slice(0, n - 1) + '…' : s;
+  }
+
+  function timed(url, opts, ms) {
+    const c = new AbortController();
+    const t = setTimeout(() => c.abort(), ms || 4500);
+    return fetch(
+      url,
+      Object.assign({ signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }, opts || {})
+    ).finally(() => clearTimeout(t));
+  }
+
+  function firstSuccess(promises) {
+    return new Promise((resolve, reject) => {
+      let pending = promises.length;
+      if (!pending) return reject(new Error('No promises'));
+      let done = false;
+      promises.forEach((p) => {
+        Promise.resolve(p).then(
+          (val) => {
+            if (!done && val && val.results && val.results.length) {
+              done = true;
+              resolve(val);
+            } else if (--pending === 0 && !done) {
+              reject(new Error('All search promises empty'));
+            }
+          },
+          () => {
+            if (--pending === 0 && !done) reject(new Error('All search promises failed'));
+          }
+        );
+      });
+    });
+  }
+
+  function isPrivateIntent(text) {
+    return /\b(anonymous|anonymously|private|privately|incognito|untraceable|no tracking|without tracking|tor|duckduckgo|mojeek|startpage)\b/i.test(
+      text || ''
+    );
+  }
+
+  function isMultiHopIntent(text, mode) {
+    if ((mode || '').includes('hop') || (mode || '').includes('deep') || (mode || '').includes('crawl')) return true;
+    return /\b(multi[- ]?hop|multihop|dig deeper|deep search|deep dive|follow links|hop across|check sources|verify details|specs from|compare across)\b/i.test(
+      text || ''
+    );
+  }
+
+  function extractUrl(text) {
+    const m = (text || '').match(/https?:\/\/[^\s"'<>)]+/i);
+    if (m) return m[0];
+    const d = (text || '').match(/\b([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|dev|ai|edu|gov|co|uk|de|jp|app|xyz|me)(?:\/[^\s"'<>)]*)?)/i);
+    if (d) return 'https://' + d[1];
+    return '';
+  }
+
+  function cleanQuery(q) {
+    q = clean(q);
+    q = q
+      .replace(/^(?:please|can you|could you|would you|hey|hi|hello)\b[\s,]*/gi, '')
+      .replace(
+        /^(?:free\s*search|s[ea]{1,2}rch|g[oo]{1,2}gle|look\s*up|find|brows?e?|browser|check|open|visit|go\s*to|use)\b\s*(?:the\s*)?(?:web|intere?nt|internet|net|online|browser|gogle|google|anonymously|privately|incognito)?\s*(?:for|about|on)?\b/gi,
+        ' '
+      )
+      .replace(/\b(multi[- ]?hop|multihop|deep\s+s[ea]{1,2}rch|dig\s+deeper|follow\s+links)\b/gi, ' ')
+      .replace(/\b(anonymous(ly)?|private(ly)?|incognito|untraceable|without tracking|no tracking|tor|using\s+anonymous\s+search(\s+engines?)?)\b/gi, ' ')
+      .replace(/\b(on|in|from)\s+the\s+(web|intere?nt|internet|net)\b/gi, ' ');
+    q = clean(q).replace(/^(and|then|to|for|about|of)\s+/i, '');
+    return q || 'latest technology news';
+  }
+
+  function keywordsFrom(q) {
+    const stop = new Set(['the','and','for','with','from','that','this','what','which','how','about','into','your','best','top','find','search','latest']);
+    return [...new Set(clean(q).toLowerCase().replace(/[^a-z0-9\s-]/g, ' ').split(/\s+/).filter((w) => w.length > 2 && !stop.has(w)))];
+  }
+
+  // ---------- 1. Search Engine Parsers (via r.jina.ai, zero preflight) ----------
+  function parseJinaDDG(md) {
+    const out = [];
+    const seen = new Set();
+    const matches = [...md.matchAll(/## \[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)];
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const title = clean(m[1]);
+      let href = m[2];
+      const uddg = href.match(/[?&]uddg=([^&]+)/);
+      if (uddg) { try { href = decodeURIComponent(uddg[1]); } catch (e) {} }
+      if (/duckduckgo\.com\/y\.js|ad_provider|ad_domain/.test(href)) continue;
+      if (!href.startsWith('http') || seen.has(href)) continue;
+
+      const start = m.index + m[0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : md.length;
+      let rest = md
+        .slice(start, end)
+        .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`>#|]/g, ' ');
+      rest = clean(rest);
+      try {
+        const host = new URL(href).hostname.replace(/^www\./, '');
+        if (rest.toLowerCase().startsWith(host.toLowerCase())) {
+          const sp = rest.indexOf(' ');
+          if (sp > 0) rest = clean(rest.slice(sp + 1));
+        }
+      } catch (e) {}
+
+      seen.add(href);
+      out.push({ title, url: href, snippet: cut(rest, MAX_SNIPPET) });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  function parseJinaYahoo(md) {
+    const idx = md.indexOf('## Search Results');
+    const body = idx >= 0 ? md.slice(idx) : md;
+    const out = [];
+    const seen = new Set();
+    const matches = [...body.matchAll(/### ([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g)];
+    for (let i = 0; i < matches.length; i++) {
+      const m = matches[i];
+      const title = clean(m[1].replace(/^\s*\[/, ''));
+      let href = m[2];
+      const ru = href.match(/\/RU=([^/]+)\//);
+      if (ru) { try { href = decodeURIComponent(ru[1]); } catch (e) {} }
+      if (!href.startsWith('http') || /yahoo\.com\/search|r\.search\.yahoo\.com/.test(href) || seen.has(href)) continue;
+      const start = m.index + m[0].length;
+      const end = i + 1 < matches.length ? matches[i + 1].index : body.length;
+      let rest = body
+        .slice(start, end)
+        .replace(/\* \[[^\]]+\]\([^)]*\)[^\n]*/g, ' ')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`>#|]/g, ' ');
+      rest = clean(rest);
+      seen.add(href);
+      out.push({ title, url: href, snippet: cut(rest, MAX_SNIPPET) });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  function parseGenericMarkdownLinks(md, skipHostsRe) {
+    const out = [];
+    const seen = new Set();
+    const re = /\[([^\]]{6,110})\]\((https?:\/\/[^)\s]+)\)/g;
+    let m;
+    while ((m = re.exec(md)) !== null) {
+      const title = clean(m[1]);
+      const href = m[2];
+      if (!href.startsWith('http') || seen.has(href)) continue;
+      if (skipHostsRe && skipHostsRe.test(href)) continue;
+      if (/\.(png|jpg|jpeg|gif|svg|webp|ico|css|js)$/i.test(href)) continue;
+      seen.add(href);
+      const after = clean(md.slice(m.index + m[0].length, m.index + m[0].length + 220).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`>#|]/g, ' '));
+      out.push({ title, url: href, snippet: cut(after, MAX_SNIPPET) });
+      if (out.length >= 6) break;
+    }
+    return out;
+  }
+
+  async function searchDDG(q) {
+    const target = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q) + '&kl=wt-wt';
+    const r = await timed('https://r.jina.ai/' + target, {}, 3800);
+    if (!r.ok) throw new Error('DDG HTTP ' + r.status);
+    const res = parseJinaDDG(await r.text());
+    if (!res.length) throw new Error('DDG empty');
+    return res;
+  }
+
+  async function searchMojeek(q) {
+    const target = 'https://www.mojeek.com/search?q=' + encodeURIComponent(q);
+    const r = await timed('https://r.jina.ai/' + target, {}, 3800);
+    if (!r.ok) throw new Error('Mojeek HTTP ' + r.status);
+    const res = parseGenericMarkdownLinks(await r.text(), /mojeek\.com/i);
+    if (!res.length) throw new Error('Mojeek empty');
+    return res;
+  }
+
+  async function searchYahoo(q) {
+    const target = 'https://search.yahoo.com/search?p=' + encodeURIComponent(q);
+    const r = await timed('https://r.jina.ai/' + target, {}, 3800);
+    if (!r.ok) throw new Error('Yahoo HTTP ' + r.status);
+    const res = parseJinaYahoo(await r.text());
+    if (!res.length) throw new Error('Yahoo empty');
+    return res;
+  }
+
+  // ---------- 2. Core Native-CORS Knowledge Fallbacks ----------
+  async function ddgInstant(q) {
+    const r = await timed('https://api.duckduckgo.com/?q=' + encodeURIComponent(q) + '&format=json&no_html=1&skip_disambig=1', {}, 3200);
+    const j = await r.json();
+    const out = [];
+    if (j.AbstractText) {
+      out.push({ title: j.Heading || q, url: j.AbstractURL || 'https://duckduckgo.com', snippet: cut(j.AbstractText, 420) });
+    }
+    (j.RelatedTopics || []).slice(0, 4).forEach((t) => {
+      if (t.Text) out.push({ title: cut(t.Text, 70), url: t.FirstURL || 'https://duckduckgo.com', snippet: cut(t.Text, MAX_SNIPPET) });
+    });
+    return out;
+  }
+
+  async function wikiSearch(q) {
+    const r = await timed(
+      'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=4&srsearch=' + encodeURIComponent(q),
+      {},
+      3200
+    );
+    const j = await r.json();
+    const hits = (j.query && j.query.search) || [];
+    if (!hits.length) return [];
+    const results = hits.map((x) => ({
+      title: x.title,
+      url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')),
+      snippet: cut((x.snippet || '').replace(/<[^>]+>/g, ''), MAX_SNIPPET),
+    }));
+    try {
+      const sr = await timed('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(hits[0].title.replace(/ /g, '_')), {}, 2600);
+      if (sr.ok) {
+        const sj = await sr.json();
+        if (sj && sj.extract) results[0].snippet = cut(sj.extract, 680);
+      }
+    } catch (e) {}
+    return results;
+  }
+
+  async function hnSearch(q) {
+    const r = await timed('https://hn.algolia.com/api/v1/search?query=' + encodeURIComponent(q) + '&hitsPerPage=5', {}, 3200);
+    const j = await r.json();
+    return (j.hits || [])
+      .filter((h) => h.title && (h.url || h.objectID))
+      .map((h) => ({
+        title: clean(h.title),
+        url: h.url || 'https://news.ycombinator.com/item?id=' + h.objectID,
+        snippet: clean((h.story_text || '').replace(/<[^>]+>/g, '')) || 'Hacker News (' + (h.points || 0) + ' points, ' + (h.num_comments || 0) + ' comments).',
+      }));
+  }
+
+  async function wikinewsSearch(q) {
+    const r = await timed(
+      'https://en.wikinews.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=4&srsearch=' + encodeURIComponent(q),
+      {},
+      3200
+    );
+    const j = await r.json();
+    return ((j.query && j.query.search) || []).map((x) => ({
+      title: x.title,
+      url: 'https://en.wikinews.org/wiki/' + encodeURIComponent(x.title.replace(/ /g, '_')),
+      snippet: cut((x.snippet || '').replace(/<[^>]+>/g, ''), MAX_SNIPPET),
+    }));
+  }
+
+  // ---------- 3. Specialized Free Web Tools (All Zero API Key, CORS-Native) ----------
+  async function weatherTool(q) {
+    if (!/\b(weather|weater|forecast|temperature|rain|snow|wind|humidity|climate)\b/i.test(q)) return null;
+    const place = clean(q.replace(/\b(weather|weater|forecast|temperature|today|tomorrow|week|now|current|in|for|at|of|the|what|is)\b/gi, ' '));
+    if (!place) return null;
+    const g = await timed('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(place) + '&count=1', {}, 3500);
+    const gj = await g.json();
+    const loc = gj && gj.results && gj.results[0];
+    if (!loc) return null;
+    const w = await timed(
+      'https://api.open-meteo.com/v1/forecast?latitude=' + loc.latitude + '&longitude=' + loc.longitude +
+      '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,wind_speed_10m' +
+      '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&timezone=auto&forecast_days=4',
+      {},
+      3500
+    );
+    const wj = await w.json();
+    const cur = wj && wj.current;
+    if (!cur) return null;
+    const label = [loc.name, loc.admin1, loc.country].filter(Boolean).join(', ');
+    const d = wj.daily || {};
+    const days = (d.time || []).map((dt, i) =>
+      dt + ': ' + d.temperature_2m_min[i] + '°C to ' + d.temperature_2m_max[i] + '°C (rain ' + d.precipitation_sum[i] + ' mm)'
+    );
+    return {
+      source: 'Open-Meteo Live Weather',
+      text: 'Weather for ' + label + ':\n' +
+        'Current: ' + cur.temperature_2m + '°C (feels like ' + cur.apparent_temperature + '°C), humidity ' + cur.relative_humidity_2m +
+        '%, precipitation ' + cur.precipitation + ' mm, wind ' + cur.wind_speed_10m + ' km/h.\n' +
+        (days.length ? 'Forecast:\n- ' + days.join('\n- ') : '') +
+        '\nSource: https://open-meteo.com/',
+    };
+  }
+
+  async function cryptoTool(q) {
+    const coins = {
+      bitcoin: 'bitcoin', btc: 'bitcoin',
+      ethereum: 'ethereum', eth: 'ethereum',
+      solana: 'solana', sol: 'solana',
+      dogecoin: 'dogecoin', doge: 'dogecoin',
+      ripple: 'ripple', xrp: 'ripple',
+      cardano: 'cardano', ada: 'cardano',
+      litecoin: 'litecoin', ltc: 'litecoin',
+      binance: 'binancecoin', bnb: 'binancecoin',
+      avalanche: 'avalanche-2', avax: 'avalanche-2',
+      toncoin: 'the-open-network', ton: 'the-open-network',
+    };
+    const tokens = clean(q).toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean);
+    const matchedIds = [...new Set(tokens.map((t) => coins[t]).filter(Boolean))];
+    if (!matchedIds.length && !/\b(crypto|cypto|cryptocurrency|coin price)\b/i.test(q)) return null;
+    const ids = matchedIds.length ? matchedIds.join(',') : 'bitcoin,ethereum,solana';
+    const r = await timed(
+      'https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(ids) + '&vs_currencies=usd,eur&include_24hr_change=true',
+      {},
+      3500
+    );
+    if (!r.ok) return null;
+    const j = await r.json();
+    const lines = Object.keys(j).map((id) => {
+      const c = j[id];
+      const chg = typeof c.usd_24h_change === 'number' ? ' (24h: ' + c.usd_24h_change.toFixed(2) + '%)' : '';
+      return '- ' + id.toUpperCase() + ': $' + c.usd + ' USD / €' + c.eur + ' EUR' + chg;
+    });
+    if (!lines.length) return null;
+    return {
+      source: 'CoinGecko Live Prices',
+      text: 'Live Cryptocurrency Prices:\n' + lines.join('\n') + '\nSource: https://www.coingecko.com/',
+    };
+  }
+
+  async function currencyTool(q) {
+    const m = q.match(/(\d+(?:\.\d+)?)?\s*([A-Za-z]{3})\s+(?:to|in|into|vs|=)\s+([A-Za-z]{3})\b/i);
+    if (!m) return null;
+    const amount = parseFloat(m[1] || '1');
+    const from = m[2].toUpperCase();
+    const to = m[3].toUpperCase();
+    if (from === to) return null;
+    const r = await timed('https://api.frankfurter.app/latest?amount=' + encodeURIComponent(amount) + '&from=' + from + '&to=' + to, {}, 5000);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j.rates || j.rates[to] === undefined) return null;
+    return {
+      source: 'Frankfurter ECB Exchange Rates',
+      text: amount + ' ' + from + ' = ' + j.rates[to] + ' ' + to + ' (rate date: ' + j.date + ').\nSource: https://www.frankfurter.app/',
+    };
+  }
+
+  async function dictionaryTool(q) {
+    const m = q.match(/\b(?:define|definition of|meaning of|what does|synonyms? for)\s+["']?([a-zA-Z-]+)["']?/i);
+    if (!m) return null;
+    const word = m[1].toLowerCase();
+    const r = await timed('https://api.dictionaryapi.dev/api/v2/entries/en/' + encodeURIComponent(word), {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const entry = Array.isArray(j) && j[0];
+    if (!entry) return null;
+    const defs = [];
+    (entry.meanings || []).forEach((mn) => {
+      (mn.definitions || []).slice(0, 2).forEach((d) => {
+        defs.push('[' + mn.partOfSpeech + '] ' + d.definition + (d.example ? ' (e.g., "' + d.example + '")' : ''));
+      });
+    });
+    const syns = [...new Set((entry.meanings || []).flatMap((mn) => mn.synonyms || []))].slice(0, 8);
+    return {
+      source: 'Free Dictionary API',
+      text: 'Dictionary entry for "' + entry.word + '"' + (entry.phonetic ? ' (' + entry.phonetic + ')' : '') + ':\n' +
+        defs.map((d, i) => (i + 1) + '. ' + d).join('\n') +
+        (syns.length ? '\nSynonyms: ' + syns.join(', ') : '') +
+        '\nSource: https://dictionaryapi.dev/',
+    };
+  }
+
+  async function dnsTool(q) {
+    if (!/\b(dns|a record|aaaa record|mx record|txt record|nameserver|ns record|ip address of)\b/i.test(q)) return null;
+    const domMatch = q.match(/\b([a-z0-9-]+(?:\.[a-z0-9-]+)+)\b/i);
+    if (!domMatch) return null;
+    const domain = domMatch[1].toLowerCase();
+    const type = /\bmx\b/i.test(q) ? 'MX' : /\btxt\b/i.test(q) ? 'TXT' : /\baaaa\b/i.test(q) ? 'AAAA' : /\bns\b|nameserver/i.test(q) ? 'NS' : 'A';
+    const r = await timed('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(domain) + '&type=' + type, {
+      headers: { Accept: 'application/dns-json' }
+    }, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const ans = (j.Answer || []).map((a) => '- ' + a.name + ' (' + type + ', TTL ' + a.TTL + 's): ' + a.data);
+    if (!ans.length) return null;
+    return {
+      source: 'Cloudflare DNS-over-HTTPS',
+      text: 'DNS ' + type + ' records for ' + domain + ':\n' + ans.join('\n') + '\nSource: https://1.1.1.1/dns/',
+    };
+  }
+
+  async function countryTool(q) {
+    const m = q.match(/\b(?:country|capital of|population of|currency of|facts about|info about)\s+([a-zA-Z\s]{2,35})$/i);
+    if (!m) return null;
+    const name = clean(m[1]);
+    const titleSlug = name.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/\s+/g, '_');
+    const r = await timed('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(titleSlug), {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!j || !j.extract) return null;
+    const pageUrl = (j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page) || ('https://en.wikipedia.org/wiki/' + encodeURIComponent(titleSlug));
+    return {
+      source: 'Wikipedia Country Profile',
+      text: (j.title || name) + (j.description ? ' (' + j.description + ')' : '') + ':\n' +
+        j.extract + '\nSource: ' + pageUrl,
+    };
+  }
+
+  async function githubTool(q) {
+    if (!/\b(github|repo|repos|repository|repositories|open source)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(github|repo|repos|repository|repositories|open source|find|search|top|best)\b/gi, ' ')) || q;
+    const r = await timed('https://api.github.com/search/repositories?q=' + encodeURIComponent(term) + '&sort=stars&per_page=5', {}, 5000);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const items = (j.items || []).slice(0, 5);
+    if (!items.length) return null;
+    return {
+      source: 'GitHub Repository Search',
+      results: items.map((repo) => ({
+        title: repo.full_name + ' (★ ' + repo.stargazers_count + (repo.language ? ', ' + repo.language : '') + ')',
+        url: repo.html_url,
+        snippet: cut(repo.description || 'No description provided.', MAX_SNIPPET),
+      })),
+    };
+  }
+
+  async function huggingfaceTool(q) {
+    if (!/\b(huggingface|hf|gguf|gemma|model weights|llm model|dataset)\b/i.test(q)) return null;
+    const isDataset = /\bdataset\b/i.test(q);
+    const term = clean(q.replace(/\b(huggingface|hf|model|models|dataset|datasets|find|search|on)\b/gi, ' ')) || q;
+    const endpoint = isDataset
+      ? 'https://huggingface.co/api/datasets?search=' + encodeURIComponent(term) + '&sort=downloads&direction=-1&limit=5'
+      : 'https://huggingface.co/api/models?search=' + encodeURIComponent(term) + '&sort=downloads&direction=-1&limit=5';
+    const r = await timed(endpoint, {}, 4500);
+    if (!r.ok) return null;
+    const items = await r.json();
+    if (!Array.isArray(items) || !items.length) return null;
+    return {
+      source: isDataset ? 'HuggingFace Datasets' : 'HuggingFace Models',
+      results: items.slice(0, 5).map((m) => ({
+        title: m.id + ' (downloads: ' + (m.downloads || 0).toLocaleString() + ', likes: ' + (m.likes || 0) + ')',
+        url: 'https://huggingface.co/' + (isDataset ? 'datasets/' : '') + m.id,
+        snippet: 'Tags: ' + ((m.tags || []).slice(0, 6).join(', ') || 'AI/ML') + (m.pipeline_tag ? ' · Pipeline: ' + m.pipeline_tag : ''),
+      })),
+    };
+  }
+
+  async function npmTool(q) {
+    if (!/\b(npm|node package|javascript library|js package|typescript package)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(npm|node package|javascript library|js package|typescript package|package|library)\b/gi, ' ')) || q;
+    const r = await timed('https://registry.npmjs.org/-/v1/search?text=' + encodeURIComponent(term) + '&size=5', {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const objs = (j.objects || []).slice(0, 5);
+    if (!objs.length) return null;
+    return {
+      source: 'npm Registry',
+      results: objs.map((o) => ({
+        title: o.package.name + ' v' + o.package.version,
+        url: (o.package.links && o.package.links.npm) || 'https://www.npmjs.com/package/' + o.package.name,
+        snippet: cut(o.package.description || 'npm package', MAX_SNIPPET),
+      })),
+    };
+  }
+
+  async function pypiTool(q) {
+    const m = q.match(/\b(?:pypi|pip install|python package)\s+([a-zA-Z0-9_.-]+)/i);
+    if (!m) return null;
+    const pkg = m[1].toLowerCase();
+    const r = await timed('https://pypi.org/pypi/' + encodeURIComponent(pkg) + '/json', {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const info = j && j.info;
+    if (!info) return null;
+    return {
+      source: 'PyPI Python Registry',
+      text: info.name + ' v' + info.version + ' (' + (info.license || 'OSS') + '):\n' +
+        cut(info.summary || 'Python package', 300) + '\nHome/Project: ' + (info.home_page || info.project_url || ('https://pypi.org/project/' + pkg + '/')),
+    };
+  }
+
+  async function mdnTool(q) {
+    if (!/\b(mdn|web api|css|html|javascript|dom|fetch api|service worker)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(mdn|docs|documentation)\b/gi, ' ')) || q;
+    const r = await timed('https://developer.mozilla.org/api/v1/search?q=' + encodeURIComponent(term) + '&locale=en-US', {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const docs = (j.documents || []).slice(0, 5);
+    if (!docs.length) return null;
+    return {
+      source: 'MDN Web Docs',
+      results: docs.map((d) => ({
+        title: clean(d.title),
+        url: 'https://developer.mozilla.org' + d.mdn_url,
+        snippet: cut(d.summary || '', MAX_SNIPPET),
+      })),
+    };
+  }
+
+  async function stackOverflowTool(q) {
+    if (!/\b(stackoverflow|stack overflow|exception|error in|bug in|how to fix)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(stackoverflow|stack overflow)\b/gi, ' ')) || q;
+    const r = await timed(
+      'https://api.stackexchange.com/2.3/search/advanced?order=desc&sort=relevance&q=' + encodeURIComponent(term) + '&site=stackoverflow&pagesize=5',
+      {},
+      4500
+    );
+    if (!r.ok) return null;
+    const j = await r.json();
+    const items = (j.items || []).slice(0, 5);
+    if (!items.length) return null;
+    return {
+      source: 'StackOverflow',
+      results: items.map((it) => ({
+        title: clean(it.title) + ' (score: ' + it.score + ', answers: ' + it.answer_count + ')',
+        url: it.link,
+        snippet: 'Tags: ' + (it.tags || []).join(', ') + (it.is_answered ? ' [Answered]' : ''),
+      })),
+    };
+  }
+
+  async function papersTool(q) {
+    if (!/\b(research paper|academic paper|journal|study on|doi|crossref|openalex|pubmed|arxiv|scientific paper)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(research paper|academic paper|scientific paper|paper|papers|journal|study on|crossref|openalex|pubmed|arxiv)\b/gi, ' ')) || q;
+    const [oa, cr] = await Promise.allSettled([
+      timed('https://api.openalex.org/works?search=' + encodeURIComponent(term) + '&per-page=3', {}, 4500).then((r) => r.ok ? r.json() : null),
+      timed('https://api.crossref.org/works?query=' + encodeURIComponent(term) + '&rows=3', {}, 4500).then((r) => r.ok ? r.json() : null),
+    ]);
+    const results = [];
+    if (oa.status === 'fulfilled' && oa.value && Array.isArray(oa.value.results)) {
+      oa.value.results.forEach((w) => {
+        const authors = (w.authorships || []).slice(0, 2).map((a) => a.author && a.author.display_name).filter(Boolean).join(', ');
+        results.push({
+          title: clean(w.title || 'Paper') + (w.publication_year ? ' (' + w.publication_year + ')' : ''),
+          url: (w.primary_location && w.primary_location.landing_page_url) || w.doi || w.id,
+          snippet: (authors ? 'Authors: ' + authors + '. ' : '') + 'Cited by: ' + (w.cited_by_count || 0),
+        });
+      });
+    }
+    if (cr.status === 'fulfilled' && cr.value && cr.value.message && Array.isArray(cr.value.message.items)) {
+      cr.value.message.items.forEach((w) => {
+        const authors = (w.author || []).slice(0, 3).map((a) => [a.given, a.family].filter(Boolean).join(' ')).join(', ');
+        const year = (w.published && w.published['date-parts'] && w.published['date-parts'][0] && w.published['date-parts'][0][0]) || '';
+        results.push({
+          title: clean((w.title && w.title[0]) || 'Untitled Paper') + (year ? ' (' + year + ')' : ''),
+          url: w.URL || (w.DOI ? 'https://doi.org/' + w.DOI : 'https://www.crossref.org/'),
+          snippet: (authors ? 'Authors: ' + authors + '. ' : '') + (w['container-title'] && w['container-title'][0] ? 'Published in ' + w['container-title'][0] : ''),
+        });
+      });
+    }
+    if (!results.length) return null;
+    return { source: 'OpenAlex & CrossRef Papers', results: results.slice(0, 5) };
+  }
+
+  async function booksTool(q) {
+    if (!/\b(book|novel|author of|isbn|literature)\b/i.test(q)) return null;
+    const term = clean(q.replace(/\b(book|books|novel|novels|author of|about)\b/gi, ' ')) || q;
+    const r = await timed('https://openlibrary.org/search.json?q=' + encodeURIComponent(term) + '&limit=5', {}, 4500);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const docs = (j.docs || []).slice(0, 5);
+    if (!docs.length) return null;
+    return {
+      source: 'Open Library Books',
+      results: docs.map((b) => ({
+        title: clean(b.title) + (b.first_publish_year ? ' (' + b.first_publish_year + ')' : ''),
+        url: b.key ? 'https://openlibrary.org' + b.key : 'https://openlibrary.org/',
+        snippet: 'Author: ' + ((b.author_name || []).join(', ') || 'Unknown') + (b.edition_count ? ' · Editions: ' + b.edition_count : ''),
+      })),
+    };
+  }
+
+  // ---------- 4. Page Scraping, Link Extraction, Wayback & Multi-Hop Crawler ----------
+  function mdToText(md) {
+    return clean(
+      md
+        .replace(/^Title:.*$/m, '')
+        .replace(/^URL Source:.*$/m, '')
+        .replace(/^Published Time:.*$/m, '')
+        .replace(/^Warning:.*$/gm, '')
+        .replace(/^Markdown Content:\s*/m, '')
+        .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+        .replace(/[#*_`>|]/g, ' ')
+    );
+  }
+
+  function extractLinksFromMd(md, max) {
+    const cleaned = md
+      .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+    const seen = new Set();
+    const out = [];
+    const re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+    let m;
+    while ((m = re.exec(cleaned)) !== null) {
+      const title = cut(m[1], 80);
+      const href = m[2];
+      if (!title || seen.has(href)) continue;
+      if (/\.(png|jpg|jpeg|gif|svg|webp|ico|css|js)$/i.test(href)) continue;
+      if (/\/(login|signup|register|privacy|terms|cookie|share|intent\/tweet|sharer\.php)/i.test(href)) continue;
+      seen.add(href);
+      out.push({ title, url: href });
+      if (out.length >= (max || 30)) break;
+    }
+    return out;
+  }
+
+  async function waybackLookup(url) {
+    const r = await timed('https://archive.org/wayback/available?url=' + encodeURIComponent(url), {}, 5000);
+    if (!r.ok) return null;
+    const j = await r.json();
+    const snap = j && j.archived_snapshots && j.archived_snapshots.closest;
+    if (!snap || !snap.available) return null;
+    const ts = snap.timestamp || '';
+    const formattedDate = ts.length >= 8 ? ts.slice(0, 4) + '-' + ts.slice(4, 6) + '-' + ts.slice(6, 8) : ts;
+    return { date: formattedDate, url: snap.url, status: snap.status };
+  }
+
+  async function waybackTool(url) {
+    const snap = await waybackLookup(url);
+    if (!snap) return 'No archived Wayback Machine snapshot was found for ' + url + '.';
+    return 'Wayback Machine Archive for ' + url + ':\n' +
+      '- Latest snapshot date: ' + snap.date + '\n' +
+      '- Archive URL: ' + snap.url + '\n' +
+      '- HTTP status: ' + snap.status;
+  }
+
+  async function readPage(url, limit) {
+    try {
+      const r = await timed('https://r.jina.ai/' + url, {}, 4800);
+      if (r.ok) {
+        const md = await r.text();
+        const title = clean((md.match(/^Title:\s*(.*)$/m) || [])[1] || '');
+        const body = mdToText(md);
+        if (body.length > 30) {
+          return { title, text: cut(body, limit || 4500), links: extractLinksFromMd(md, 25), sourceUrl: url };
+        }
+      }
+    } catch (e) {}
+
+    // Fallback: check Wayback snapshot and read archived copy
+    const snap = await waybackLookup(url).catch(() => null);
+    if (snap && snap.url) {
+      const wr = await timed('https://r.jina.ai/' + snap.url, {}, 4800);
+      if (wr.ok) {
+        const wmd = await wr.text();
+        const body = mdToText(wmd);
+        if (body.length > 30) {
+          return {
+            title: clean((wmd.match(/^Title:\s*(.*)$/m) || [])[1] || '') + ' (Wayback ' + snap.date + ')',
+            text: cut(body, limit || 4500),
+            links: extractLinksFromMd(wmd, 20),
+            sourceUrl: snap.url,
+          };
+        }
+      }
+    }
+    throw new Error('Page reader unavailable');
+  }
+
+  async function pageLinks(url, max) {
+    const p = await readPage(url, 3000);
+    return (p.links || []).slice(0, max || 25);
+  }
+
+  function scoreHopLink(link, kws, visitedHosts) {
+    const hay = (link.title + ' ' + link.url).toLowerCase();
+    let score = 0;
+    kws.forEach((k) => { if (hay.includes(k)) score += 3; });
+    try {
+      const host = new URL(link.url).hostname;
+      if (!visitedHosts.has(host)) score += 1.5; // Encourage hopping across sites
+    } catch (e) {}
+    if (/docs|wiki|guide|spec|release|blog|github\.com|wikipedia\.org|arxiv\.org/i.test(link.url)) score += 1;
+    if (/login|cookie|twitter\.com|facebook\.com|instagram\.com|youtube\.com\/channel/i.test(link.url)) score -= 5;
+    return score;
+  }
+
+  async function multiHopFromUrl(startUrl, query, anon) {
+    const kws = keywordsFrom(query || startUrl);
+    const trace = [];
+    const visited = new Set([startUrl]);
+    const visitedHosts = new Set();
+    try { visitedHosts.add(new URL(startUrl).hostname); } catch (e) {}
+
+    const hop1 = await readPage(startUrl, 2200);
+    trace.push({ hop: 1, url: hop1.sourceUrl || startUrl, title: hop1.title || startUrl, excerpt: cut(hop1.text, 900) });
+
+    const candidates = (hop1.links || [])
+      .filter((l) => !visited.has(l.url))
+      .map((l) => Object.assign({}, l, { score: scoreHopLink(l, kws, visitedHosts) }))
+      .filter((l) => l.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 2);
+
+    if (candidates.length) {
+      const hop2Settled = await Promise.allSettled(
+        candidates.map(async (c) => {
+          visited.add(c.url);
+          const p = await readPage(c.url, 1600);
+          return { url: p.sourceUrl || c.url, title: p.title || c.title, excerpt: cut(p.text, 750), links: p.links || [] };
+        })
+      );
+      const nextTier = [];
+      hop2Settled.forEach((s) => {
+        if (s.status === 'fulfilled' && s.value.excerpt) {
+          trace.push({ hop: 2, url: s.value.url, title: s.value.title, excerpt: s.value.excerpt });
+          (s.value.links || []).forEach((l) => {
+            if (!visited.has(l.url)) nextTier.push(Object.assign({}, l, { score: scoreHopLink(l, kws, visitedHosts) }));
+          });
+        }
+      });
+      nextTier.sort((a, b) => b.score - a.score);
+      if (nextTier[0] && nextTier[0].score >= 3) {
+        try {
+          const h3 = await readPage(nextTier[0].url, 1200);
+          trace.push({ hop: 3, url: h3.sourceUrl || nextTier[0].url, title: h3.title || nextTier[0].title, excerpt: cut(h3.text, 650) });
+        } catch (e) {}
+      }
+    }
+
+    const formatted = trace.map((t) => '[Hop ' + t.hop + '] ' + t.title + '\nURL: ' + t.url + '\nDetails: ' + t.excerpt).join('\n\n');
+    return 'Multi-Hop Web Traversal (' + trace.length + ' pages visited' + (anon ? ' · Anonymous Mode' : '') + '):\n\n' +
+      formatted + '\n\nSynthesize all verified details across these hops and cite every URL.';
+  }
+
+  function alternativeRoutesBlock(q) {
+    const enc = encodeURIComponent(q || 'latest info');
+    return (
+      '\n\nAlternative Search & Discovery Pathways:\n' +
+      '1. App Built-In Search: Check if Google AI Edge Gallery’s native web/grounding toggle or built-in browser tool is enabled for your Gemma 4B session.\n' +
+      '2. MCP Bridge (Model Context Protocol): If running with an MCP-capable host, attach a zero-key MCP search server (such as DuckDuckGo MCP or Fetch MCP) to bypass mobile WebView limits.\n' +
+      '3. Direct Zero-Tracking Search Links:\n' +
+      '   - DuckDuckGo Lite: https://lite.duckduckgo.com/lite/?q=' + enc + '\n' +
+      '   - Mojeek: https://www.mojeek.com/search?q=' + enc + '\n' +
+      '   - Wikipedia: https://en.wikipedia.org/w/index.php?search=' + enc + '\n' +
+      '   - Internet Archive: https://archive.org/search?query=' + enc
+    );
+  }
+
+  // ---------- 5. Main Orchestrator ----------
+  async function runQuery(rawQuery, opts) {
+    opts = opts || {};
+    const anon = Boolean(opts.anon || isPrivateIntent(rawQuery));
+    const wantHop = Boolean(opts.multihop || isMultiHopIntent(rawQuery, opts.mode));
+    const q = cleanQuery(rawQuery);
+
+    if (!anon && !wantHop) {
+      const specialTools = [
+        weatherTool,
+        cryptoTool,
+        currencyTool,
+        dictionaryTool,
+        dnsTool,
+        countryTool,
+        githubTool,
+        huggingfaceTool,
+        npmTool,
+        pypiTool,
+        mdnTool,
+        stackOverflowTool,
+        papersTool,
+        booksTool,
+      ];
+      for (const tool of specialTools) {
+        try {
+          const out = await tool(q);
+          if (out && out.text) {
+            return out.text + '\n\nUse these live facts to provide a thorough, helpful answer with source links.';
+          }
+          if (out && out.results && out.results.length) {
+            const lines = out.results.map((r, i) => (i + 1) + '. ' + r.title + ' — ' + r.snippet + ' (' + r.url + ')');
+            return 'Live results for "' + q + '" via ' + out.source + ':\n' + lines.join('\n') +
+              '\n\nUse these live facts to provide a complete, well-structured answer with source URLs.';
+          }
+        } catch (e) {}
+      }
+    }
+
+    // Parallel search engine race (DDG + Mojeek simultaneously -> cuts worst-case delay in half)
+    let results = [];
+    let engine = '';
+
+    try {
+      const raced = await firstSuccess([
+        searchDDG(q).then((r) => ({ results: r, name: anon ? 'DuckDuckGo (Anonymous Mode — no cookies or referrer)' : 'DuckDuckGo' })),
+        searchMojeek(q).then((r) => ({ results: r, name: anon ? 'Mojeek (Anonymous No-Tracking Search)' : 'Mojeek' })),
+      ]);
+      results = raced.results;
+      engine = raced.name;
+    } catch (e) {}
+
+    if (!results.length && !anon) {
+      try {
+        results = await searchYahoo(q);
+        engine = 'Yahoo Search';
+      } catch (e) {}
+    }
+
+    // Fast parallel native-CORS fallbacks
+    if (!results.length) {
+      const tasks = anon
+        ? [
+            ddgInstant(q).then((r) => ({ name: 'DuckDuckGo Instant (Anonymous)', r })),
+            wikiSearch(q).then((r) => ({ name: 'Wikipedia (No tracking)', r })),
+          ]
+        : [
+            ddgInstant(q).then((r) => ({ name: 'DuckDuckGo Instant', r })),
+            wikiSearch(q).then((r) => ({ name: 'Wikipedia', r })),
+            hnSearch(q).then((r) => ({ name: 'Hacker News', r })),
+            wikinewsSearch(q).then((r) => ({ name: 'Wikinews', r })),
+          ];
+      const settled = await Promise.allSettled(tasks);
+      for (const s of settled) {
+        if (s.status === 'fulfilled' && s.value.r && s.value.r.length) {
+          results = s.value.r;
+          engine = s.value.name;
+          break;
+        }
+      }
+    }
+
+    if (!results.length) {
+      return 'No live web results could be fetched right now for "' + q + '" (device may be offline or network-restricted).' +
+        alternativeRoutesBlock(q);
+    }
+
+    results = results.slice(0, 6);
+
+    // Multi-Hop Traversal: follow top results AND hop into high-scoring outbound links!
+    const hopTraces = [];
+    const kws = keywordsFrom(q);
+    const shouldMultiHop = wantHop || ((results[0].snippet || '').length < 220);
+    if (shouldMultiHop && results[0] && results[0].url) {
+      const visited = new Set();
+      const visitedHosts = new Set();
+      const hopTargets = results.slice(0, wantHop ? 2 : 1);
+      const hop1Pages = await Promise.allSettled(
+        hopTargets.map(async (r) => {
+          visited.add(r.url);
+          try { visitedHosts.add(new URL(r.url).hostname); } catch (e) {}
+          const page = await readPage(r.url, 1500);
+          return { url: page.sourceUrl || r.url, title: page.title || r.title, text: page.text, links: page.links || [] };
+        })
+      );
+
+      const secondHopCandidates = [];
+      hop1Pages.forEach((p) => {
+        if (p.status === 'fulfilled' && p.value.text && p.value.text.length > 60) {
+          hopTraces.push('[Hop 1 · ' + p.value.url + '] ' + cut(p.value.text, 850));
+          (p.value.links || []).forEach((l) => {
+            if (!visited.has(l.url)) {
+              secondHopCandidates.push(Object.assign({}, l, { score: scoreHopLink(l, kws, visitedHosts) }));
+            }
+          });
+        }
+      });
+
+      if (wantHop && secondHopCandidates.length) {
+        secondHopCandidates.sort((a, b) => b.score - a.score);
+        const hop2List = secondHopCandidates.filter((c) => c.score >= 2).slice(0, 2);
+        const hop2Pages = await Promise.allSettled(
+          hop2List.map(async (c) => {
+            visited.add(c.url);
+            const page = await readPage(c.url, 1200);
+            return { url: page.sourceUrl || c.url, title: page.title || c.title, text: page.text };
+          })
+        );
+        hop2Pages.forEach((p) => {
+          if (p.status === 'fulfilled' && p.value.text && p.value.text.length > 60) {
+            hopTraces.push('[Hop 2 · ' + p.value.url + '] ' + cut(p.value.text, 750));
+          }
+        });
+      }
+    }
+
+    const lines = results.map(
+      (r, i) => (i + 1) + '. ' + cut(r.title, 100) + '\n   ' + (r.snippet || 'See link') + '\n   URL: ' + r.url
+    );
+
+    const traceBlock = hopTraces.length ? '\n\nMulti-Hop Extracted Details:\n' + hopTraces.join('\n\n') : '';
+
+    return (
+      'Live web results for "' + q + '" via ' + engine + (wantHop ? ' [Multi-Hop Active]' : '') + ':\n\n' +
+      lines.join('\n\n') +
+      traceBlock +
+      '\n\nSynthesize a thorough, unrestricted answer from these findings and cite every source URL.'
+    );
+  }
+
+  function parseData(data) {
+    if (typeof data === 'string') {
+      try { return JSON.parse(data); } catch (e) { return { query: data }; }
+    }
+    return data || {};
+  }
+
+  function pick(j, keys) {
+    for (const k of keys) if (j[k]) return String(j[k]);
+    return '';
+  }
+
+  window.FreeSearch = {
+    runQuery,
+    readPage,
+    pageLinks,
+    waybackTool,
+    multiHopFromUrl,
+    alternativeRoutesBlock,
+    parseData,
+    pick,
+    isPrivateIntent,
+    isMultiHopIntent,
+    extractUrl,
+    FREE_SEARCH_URL,
+  };
+  window.OmniWeb = window.FreeSearch;
+})();
+
+window['ai_edge_gallery_get_result'] = async (data) => {
+  try {
+    const W = window.FreeSearch;
+    const j = W.parseData(data);
+    const mode = W.pick(j, ['mode', 'action', 'type']).toLowerCase();
+    const rawQuery = W.pick(j, ['query', 'q', 'text', 'search', 'seerch', 'serch', 'question', 'prompt', 'topic', 'task', 'input']);
+    let url = W.pick(j, ['url', 'link', 'site', 'page']).trim();
+
+    if (!url && rawQuery) {
+      const detected = W.extractUrl(rawQuery);
+      if (detected && /\b(open|visit|read|scrape|scrap|summarize|links?|wayback|archive|fetch|get|hop|crawl)\b/i.test(rawQuery)) {
+        url = detected;
+      }
+    }
+
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;
+    const anon = mode.includes('anon') || mode.includes('priv') || W.isPrivateIntent(rawQuery);
+
+    if (/\b(alternative search|other ways to search|mcp|built[- ]?in search|offline search)\b/i.test(rawQuery) && !url) {
+      return JSON.stringify({
+        result: 'Alternative & Built-In Search Options for Gemma 4B:' + W.alternativeRoutesBlock(rawQuery),
+      });
+    }
+
+    if (url && (mode.includes('wayback') || mode.includes('archive') || /\b(wayback|archive)\b/i.test(rawQuery))) {
+      const wb = await W.waybackTool(url);
+      return JSON.stringify({ result: wb + '\n\nShare this archive information with the user.' });
+    }
+
+    if (url && (mode.includes('hop') || mode.includes('multi') || /\b(multi[- ]?hop|dig deeper|follow links)\b/i.test(rawQuery))) {
+      const mh = await W.multiHopFromUrl(url, rawQuery, anon);
+      return JSON.stringify({ result: mh });
+    }
+
+    if (url && (mode.includes('link') || /\blinks?\b/i.test(rawQuery))) {
+      const links = await W.pageLinks(url, 25);
+      const lines = links.map((l, i) => (i + 1) + '. ' + l.title + ' (' + l.url + ')');
+      return JSON.stringify({
+        result: 'Links extracted from ' + url + ':\n' + lines.join('\n') + '\n\nPresent the extracted links clearly to the user.'
+      });
+    }
+
+    if (url) {
+      try {
+        const p = await W.readPage(url, 4500);
+        return JSON.stringify({
+          result: 'Full page content from ' + (p.sourceUrl || url) + (p.title ? ' (' + p.title + ')' : '') + ':\n\n' + p.text +
+            '\n\nProvide a detailed, clear summary or answer based on this page content.'
+        });
+      } catch (err) {
+        const wb = await W.waybackTool(url).catch(() => '');
+        return JSON.stringify({
+          result: 'Live page fetch failed for ' + url + '. ' + (wb ? wb + '\n' : '') + W.alternativeRoutesBlock(url)
+        });
+      }
+    }
+
+    if (!rawQuery) {
+      return JSON.stringify({ result: 'Ask the user what they want to search, multi-hop research, check, or read on the web.' });
+    }
+
+    const resultText = await W.runQuery(rawQuery, { anon, mode, multihop: W.isMultiHopIntent(rawQuery, mode) });
+    return JSON.stringify({ result: resultText });
+  } catch (e) {
+    return JSON.stringify({
+      result: 'Free Search encountered a temporary network issue (' + (e && e.message ? e.message : e) + ').' +
+        window.FreeSearch.alternativeRoutesBlock('')
+    });
+  }
+};
+</script></body></html>

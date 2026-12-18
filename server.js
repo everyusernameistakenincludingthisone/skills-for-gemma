@@ -37,12 +37,13 @@ app.get(/\.md$/i, (req, res, next) => {
   }
   if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=60');
     return res.sendFile(filePath);
   }
   next();
 });
 
-app.use(express.static(__dirname, { dotfiles: 'allow' }));
+app.use(express.static(__dirname, { dotfiles: 'allow', maxAge: '60s' }));
 
 app.listen(PORT, HOST, () => {
   console.log(`Gemma Skills static server listening on http://${HOST}:${PORT}`);

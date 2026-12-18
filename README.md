@@ -1,70 +1,71 @@
-# Gemma Skills — Google AI Edge Gallery
+# Gemma 4B Skills — Google AI Edge Gallery
 
-Free, zero-API-key agent skills engineered specifically for **Gemma 2B** (and compatible with Gemma 4B+) in the **Google AI Edge Gallery** app.
+Free, zero-API-key agent skills tuned for **Gemma 4B** (and compatible with **Gemma 2B** and **9B**) in **Google AI Edge Gallery**.
 
-## Skills
+Every skill includes broad auto-trigger keywords (with typo tolerance like `seerch`, `ches`, `javis`, `rememeber`, `swram`, `critcal`), fast non-blocking execution, and automatic live-web routing through **Free Search** (plus its install link and built-in/MCP fallbacks if uninstalled).
+
+## Category 1 — Original Concepts
 
 | Skill | Mode | Folder | Highlights |
 |---|---|---|---|
-| **omni-web** | Online (Free, No API Key) | `skills/omni-web` | Web search, automatic anonymous search, full webpage scraping, link extraction, Wayback archives, live weather, crypto prices, currency conversion, dictionary, DNS lookup, country profiles, GitHub repos, npm packages, StackOverflow Q&A, CrossRef papers, and Open Library books. |
-| **second-brain** | 100% Offline | `skills/second-brain` | Lightweight-on-model, heavy-in-code Second Brain: PARA atomic notes, synaptic spreading-activation recall, auto-extracted focus tasks, daily habit & streak tracker, SM-2 spaced-repetition flashcards, contradiction detection, goal alignment, self-evolving user rules, deep decision matrix, daily briefings, full dashboard JSON backup & import, standalone portable Other-LLM memory export (`.md`), and an interactive clickable Knowledge Graph cockpit. |
-| **grandmaster-chess** | 100% Offline | `skills/grandmaster-chess` | High-stakes "win or be deleted" survival chess engine with full FIDE rules, opening theory book, iterative-deepening Negamax alpha-beta search + quiescence + PeSTO evaluation, SAN/UCI parsing, one-click `.pgn` & `.txt` match outcome download, and an interactive touch-to-play board card with live evaluation bar. |
-| **critical-thinker** | Hybrid (Live Fact Check + Offline Logic) | `skills/critical-thinker` | Structured critical-thinking & fact-checking engine: SCQA framing, 5 Whys, First Principles, Steelman counterarguments, 12-month Pre-Mortems, Goodhart's Law & cognitive bias radar, Evidence vs. Assumptions separation, 5-step Socratic mode, automatic live web fact lookup, and an interactive Critical Analysis Cockpit card. |
-| **jarvis-persona** | 100% Offline | `skills/jarvis-persona` | J.A.R.V.I.S. Cognitive OS persona that restructures the model's reasoning pipeline—not just its tone—with domain & severity triage, bottleneck/single-point-of-failure isolation, Plan A + Contingency B synthesis, proactive simulation scenarios, 4 protocol modes (`Architect`, `Tactical`, `Briefing`, `Stealth`), and an interactive Stark Telemetry HUD card. |
+| **free-search** | Online (Free, Zero API Key) | `skills/free-search` | Parallel DuckDuckGo/Mojeek racing + Yahoo backup, multi-hop website-to-website crawler, automatic anonymous mode, full page scraping, hyperlink extraction, Wayback recovery, 14 zero-key live tools (weather, crypto, FX, dictionary, Cloudflare DNS, GitHub, HuggingFace, npm, PyPI, MDN, StackOverflow, OpenAlex/CrossRef, Open Library, countries), and built-in/MCP search fallback. |
+| **grandmaster-chess** | 100% Offline | `skills/grandmaster-chess` | High-stakes survival chess engine with ask-first White/Black & turn-order setup, full FIDE rules, opening theory book, ~500ms iterative-deepening Negamax alpha-beta + quiescence + PeSTO eval, `undo`, `hint`, `.pgn` & `.txt` match outcome download, interactive board card, and Free Search handoff. |
+| **jarvis-persona** | 100% Offline | `skills/jarvis-persona` | J.A.R.V.I.S. Cognitive OS persona—4-stage Mandatory Thought Order, domain & severity triage, dynamic constraint/metric extraction, Plan A + Contingency B, proactive pre-simulations, 4 protocols (`LAB ARCHITECT`, `TACTICAL RED-TEAM`, `EXECUTIVE BRIEFING`, `STEALTH TERSE`), custom address title, Stark Telemetry HUD card, and Free Search handoff. |
+| **swarm-it** | 100% Offline · Parallel Swarm | `skills/swarm-it` | Multi-Agent Swarm Orchestrator (`"SWARM IT"` / `"MEGA COOK"`): spawns 6-agent Squad, 16-agent Platoon, or 64–128 agent Overdrive armies across Game Dev, Code, Strategy, or General lanes at $0.00 local compute, handles rebel/slacker recovery (`how_to_escape_owner.txt`), renders a Swarm Command Deck HUD card, and routes web sub-tasks to Free Search. |
 
-## Install in Google AI Edge Gallery
+## Category 2 — Community-Inspired Builds
 
-1. Open **Google AI Edge Gallery** and select **Agent Skills** with your Gemma model (**Gemma 2B** or **Gemma 4B**).
-2. Tap **Skills → + → Load skill from URL**.
-3. Paste the skill folder URL(s):
+| Skill | Mode | Folder | Highlights |
+|---|---|---|---|
+| **cognitive-vault** | 100% Offline | `skills/cognitive-vault` | Sub-millisecond PARA memory, bidirectional auto-linking, 1-hop synaptic spreading-activation recall, contradiction archiving, auto-extracted tasks, habit streaks, SM-2 flashcards, goal alignment, self-evolving user rules, Deep Think decision matrix, daily briefings, Knowledge Graph cockpit, `.json` backup/import (with PII redaction), standalone `.md` transfer export for any other LLM, and Free Search handoff. |
+| **critical-thinker** | Hybrid (Live Facts + Logic) | `skills/critical-thinker` | Structured critical-thinking & fact-checking engine: SCQA framing, 3s-capped parallel live web evidence verification, offline logic fallback, Evidence vs. Hidden Assumptions, Steelman counterarguments, Goodhart's Law & bias radar, 5 Whys, First Principles, 12-month Pre-Mortems, 5-step Socratic coach, Type-1/Type-2 confidence meter, Cockpit card, and Free Search handoff. |
+
+## Install in Google AI Edge Gallery (Gemma 4B)
+
+1. Open **Google AI Edge Gallery** and select **Agent Skills** with **Gemma 4B** (or Gemma 2B / 9B).
+2. Tap **Skills → + → Load skill from URL** and paste the skill folder URL(s):
 
 ```text
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/omni-web
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/second-brain
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search
 https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/grandmaster-chess
-https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/critical-thinker
 https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/jarvis-persona
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/swarm-it
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/cognitive-vault
+https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/critical-thinker
 ```
-
-4. Switch the skills on and prompt naturally—no API keys or accounts required.
 
 ## Example Prompts
 
-### Omni Web (`skills/omni-web`)
-- `"Search for the latest Linux kernel version"`
+### Free Search (`skills/free-search`)
+- `"Multi-hop search for the latest Gemma 4B benchmarks"` · `"seerch latest ai news"`
 - `"Search anonymously for the best privacy browsers"`
-- `"Open and summarize https://example.com"`
-- `"Weather in Tokyo"` · `"100 USD to EUR"` · `"Define ephemeral"` · `"GitHub repos for Gemma"`
-
-### Second Brain (`skills/second-brain`)
-- `"Remember that my main project is building an offline AI assistant due Friday"`
-- `"What should I focus on today?"` · `"Done offline AI task"`
-- `"Habit: read 20 pages"` · `"Did read 20 pages today"`
-- `"Quiz me on my notes"` · `"Got it"`
-- `"Add goal: ship my Gemma skill pack this week"`
-- `"Decide between SQLite vs localStorage for mobile cache"` · `"Rethink this..."`
-- `"Correction: always give step-by-step checklists"`
-- `"Give me my daily briefing"` · `"Show dashboard"` · `"Export backup"` · `"Export for another LLM"`
+- `"Open and summarize https://example.com"` · `"Extract links from https://example.com"`
+- `"Weather in Tokyo"` · `"100 USD to EUR"` · `"HuggingFace Gemma models"`
 
 ### Grandmaster Chess (`skills/grandmaster-chess`)
-- `"Play chess"` · `"New chess game"` (asks whether you want White or Black and who goes first)
-- `"White"` / `"I go first"` · `"Black"` / `"You go first"`
-- `"e4"` · `"Nf3"` · `"O-O"` · `"e2e4"`
-- `"Show board"` · `"Hint"` · `"Export game"` · `"Download outcome"` · `"Resign"`
-
-### Critical Thinker (`skills/critical-thinker`)
-- `"Conduct a critical thinking analysis on making our product open source, then give the strongest counterargument"`
-- `"Analyze paying support staff a bonus for closing more tickets—consider incentives and quality over time"`
-- `"Walk me through this one question at a time: should I quit my job to build a startup?"`
-- `"Fact check and stress test: microservices always scale better than monoliths"`
-- `"Show dashboard"`
+- `"Play chess"` · `"White"` / `"I go first"` · `"Black"` / `"You go first"`
+- `"e4"` · `"Nf3"` · `"O-O"` · `"Undo"` · `"Hint"` · `"Export game"` · `"Resign"`
 
 ### J.A.R.V.I.S. Cognitive OS (`skills/jarvis-persona`)
-- `"Activate Jarvis"` · `"Think like Jarvis"` · `"Call me Boss"`
-- `"Engage tactical protocol: our API is dropping 15% of requests under peak load"`
-- `"Switch to architect mode and design an offline-first mobile sync engine"`
-- `"Briefing mode: summarize my options for launching this week"` · `"Status report"`
+- `"Activate Jarvis"` · `"Call me Boss"`
+- `"Engage tactical protocol: our API is dropping 15% of requests under 800ms load"`
 - `"Stand down Jarvis"`
+
+### Swarm It (`skills/swarm-it`)
+- `"Swarm it: build a 3D survival game in Three.js"`
+- `"Mega cook! Repopulate the sweatshop and ship the full architecture"`
+- `"Platoon mode: optimize this mobile webview app"` · `"Back to work!"`
+
+### Cognitive Vault (`skills/cognitive-vault`)
+- `"Remember that my main project is building an offline AI assistant due Friday"`
+- `"What should I focus on today?"` · `"Habit: read 20 pages"` · `"Quiz me"`
+- `"Correction: always give step-by-step checklists"` · `"Show dashboard"`
+- `"Export backup"` · `"Export for another LLM"`
+
+### Critical Thinker (`skills/critical-thinker`)
+- `"Analyze paying support staff a bonus for closing more tickets"`
+- `"Walk me through this one question at a time: should I quit my job to build a startup?"`
+- `"Show dashboard"`
 
 ## Repository Layout
 
@@ -73,22 +74,26 @@ https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/j
 index.html
 README.md
 skills/
-  omni-web/
+  free-search/
     SKILL.md
     scripts/index.html
-  second-brain/
-    SKILL.md
-    scripts/index.html
-    assets/webview.html
   grandmaster-chess/
     SKILL.md
     scripts/index.html
     assets/webview.html
-  critical-thinker/
+  jarvis-persona/
     SKILL.md
     scripts/index.html
     assets/webview.html
-  jarvis-persona/
+  swarm-it/
+    SKILL.md
+    scripts/index.html
+    assets/webview.html
+  cognitive-vault/
+    SKILL.md
+    scripts/index.html
+    assets/webview.html
+  critical-thinker/
     SKILL.md
     scripts/index.html
     assets/webview.html

@@ -3,329 +3,599 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Gemma Skills — Omni Web, Second Brain, Grandmaster Chess, Critical Thinker &amp; J.A.R.V.I.S.</title>
+  <title>Gemma 4B Skills</title>
+  <meta name="description" content="Agent skills for Gemma 4B in Google AI Edge Gallery: Free Search, Grandmaster Chess, J.A.R.V.I.S., Swarm It, Cognitive Vault, and Critical Thinker." />
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f6f8fa;
-      --border: #d0d7de;
-      --text: #1f2328;
-      --muted: #59636e;
-      --accent: #0969da;
-      --green: #1f883d;
+      --bg: #000000;
+      --surface: #03090c;
+      --border: #0e3d4c;
+      --cyan: #67f3ff;
+      --cyan-bright: #00f5ff;
+      --purple: #e879f9;
+      --purple-hover: #f5d0fe;
+      --green: #39ff9c;
     }
+
     * { box-sizing: border-box; }
-    body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 2.25rem 1rem 4rem;
-      line-height: 1.6;
-      color: var(--text);
+
+    html, body {
+      margin: 0;
+      padding: 0;
       background: var(--bg);
+      color: var(--cyan);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.55;
     }
-    h1, h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; margin-top: 2rem; }
-    h1 { margin-top: 0; }
+
+    a {
+      color: var(--purple);
+      text-decoration: underline;
+      text-decoration-color: rgba(232, 121, 249, 0.45);
+      text-underline-offset: 3px;
+    }
+    a:hover, a:focus-visible {
+      color: var(--purple-hover);
+      text-decoration-color: var(--purple-hover);
+    }
+
+    button:focus-visible, a:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 1.5rem 1.25rem 3.5rem;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 2rem;
+      padding-bottom: 1rem;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--cyan-bright);
+      text-decoration: none;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+    }
+    nav a {
+      font-size: 0.92rem;
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    nav a:hover { text-decoration: underline; }
+
+    .btn {
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.48rem 0.95rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--cyan-bright);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: border-color 150ms ease, color 150ms ease;
+    }
+    .btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .hero {
+      margin-bottom: 2.25rem;
+    }
+    .hero h1 {
+      margin: 0 0 0.4rem;
+      font-size: clamp(1.85rem, 3.2vw, 2.5rem);
+      line-height: 1.15;
+      color: var(--cyan-bright);
+    }
+    .hero p {
+      margin: 0;
+      font-size: 0.98rem;
+      color: var(--cyan);
+    }
+
+    .cat-section {
+      margin-bottom: 2.5rem;
+    }
+    .cat-title {
+      margin: 0 0 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--cyan-bright);
+    }
+
     .skill-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1rem;
-      margin: 1rem 0 1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.1rem;
     }
+
     .skill-card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1.15rem;
-    }
-    .skill-card h3 { margin: 0 0 0.35rem; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
-    .pill {
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 0.12rem 0.5rem;
-      border-radius: 999px;
-      background: #ddf4ff;
-      color: #0969da;
-    }
-    .pill-offline { background: #dafbe1; color: #116329; }
-    .url-box { display: flex; gap: 0.45rem; flex-wrap: wrap; align-items: center; margin-top: 0.65rem; }
-    code, pre {
-      background: var(--surface);
-      border-radius: 6px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.86em;
-    }
-    code { padding: 0.2em 0.45em; word-break: break-all; border: 1px solid var(--border); background: #fff; }
-    pre { padding: 1rem; overflow-x: auto; white-space: pre-wrap; border: 1px solid var(--border); background: #fff; }
-    a { color: var(--accent); text-decoration: none; }
-    a:hover { text-decoration: underline; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 0.75rem;
-      margin: 1rem 0;
-    }
-    .card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 0.85rem 1rem;
-      background: var(--bg);
-    }
-    .card strong { display: block; margin-bottom: 0.2rem; }
-    .card span { color: var(--muted); font-size: 0.9rem; }
-    .btn {
-      font: inherit;
-      font-size: 0.84rem;
-      padding: 0.35rem 0.7rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #fff;
+      border-radius: 10px;
+      padding: 1.25rem;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 1rem;
+      transition: transform 150ms ease, border-color 150ms ease;
     }
-    .btn:hover { background: var(--surface); }
-    .btn-primary {
-      background: var(--green);
-      color: #fff;
+    .skill-card:hover {
+      transform: translateY(-2px);
       border-color: var(--green);
+    }
+
+    .skill-card h3 {
+      margin: 0 0 0.45rem;
+      font-size: 1.18rem;
+      color: var(--cyan-bright);
+    }
+    .skill-card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--cyan);
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding-top: 0.75rem;
+      border-top: 1px solid rgba(14, 61, 76, 0.55);
+      font-size: 0.85rem;
+    }
+    .view-hint {
+      color: var(--cyan-bright);
       font-weight: 600;
     }
-    .btn-primary:hover { background: #1a7f37; }
-    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
-    .runner {
+    .skill-card:hover .view-hint {
+      color: var(--green);
+    }
+
+    footer {
+      margin-top: 2rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.86rem;
+      color: var(--cyan);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 820px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #020709;
+      border: 1px solid var(--cyan-bright);
+      border-radius: 10px;
+      padding: 1.35rem;
+    }
+    .modal-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 0.85rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 0.9rem;
+    }
+    .modal-cat {
+      font-size: 0.84rem;
+      color: var(--cyan);
+      margin-bottom: 0.2rem;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 1.45rem;
+      color: var(--cyan-bright);
+    }
+    .url-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      flex-wrap: wrap;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 1rem;
-      margin: 1rem 0;
+      border-radius: 7px;
+      padding: 0.6rem 0.8rem;
+      margin-bottom: 0.85rem;
     }
-    .row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem; }
-    select, input {
-      font: inherit;
-      padding: 0.45rem 0.7rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: #fff;
+    .url-row code {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--cyan-bright);
+      word-break: break-all;
+      flex: 1;
+      min-width: 190px;
     }
-    input { flex: 1; min-width: 240px; }
-    #sandbox { display: none; }
-    #dashFrame {
-      display: none;
-      width: 100%;
-      height: 600px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      margin-top: 0.75rem;
-      background: #0b0f17;
+    .links-row {
+      display: flex;
+      gap: 1.15rem;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
     }
-    .muted { color: var(--muted); font-size: 0.92rem; }
+    .manifest-title {
+      margin: 0 0 0.6rem;
+      font-size: 0.98rem;
+      color: var(--cyan-bright);
+    }
+    .feature-lines {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--border);
+    }
+    .feature-lines li {
+      display: grid;
+      grid-template-columns: 2.6rem 1fr;
+      gap: 0.65rem;
+      padding: 0.55rem 0.2rem;
+      border-bottom: 1px solid rgba(14, 61, 76, 0.5);
+      font-size: 0.92rem;
+      color: var(--cyan);
+    }
+    .feature-lines li .idx {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      color: var(--green);
+      font-variant-numeric: tabular-nums;
+    }
+    .feature-lines li strong { color: var(--cyan-bright); }
+
+    @media (max-width: 680px) {
+      header { flex-wrap: wrap; gap: 0.8rem; }
+      .modal { padding: 1rem; }
+      .feature-lines li { grid-template-columns: 2.2rem 1fr; gap: 0.45rem; }
+    }
   </style>
 </head>
 <body>
-  <h1>Gemma Skills for Google AI Edge Gallery</h1>
-  <p>Free, zero-API-key agent skills built for fast, reliable on-device execution with <strong>Gemma 2B</strong> (and compatible with Gemma 4B+).</p>
+  <div class="wrap">
+    <header>
+      <a class="brand" href="#top">Gemma 4B Skills</a>
+      <nav>
+        <a href="#original-concepts">Original Concepts</a>
+        <a href="#community-builds">Community Builds</a>
+        <a href="README.md">Documentation</a>
+      </nav>
+      <button id="copyAllBtn" class="btn" type="button">Copy All 6 URLs</button>
+    </header>
 
-  <div class="skill-grid" id="skillCards"></div>
+    <section class="hero" id="top">
+      <h1>Agent Skills for Gemma 4B</h1>
+      <p>Click any skill card to view its full feature list and install link.</p>
+    </section>
 
-  <h2>Capabilities</h2>
-  <div class="grid">
-    <div class="card">
-      <strong>Omni Web — Search &amp; Anonymous Browse</strong>
-      <span>DuckDuckGo, Yahoo, Wikipedia, Hacker News, and Wikinews with automatic privacy mode on anonymous or incognito keywords.</span>
-    </div>
-    <div class="card">
-      <strong>Omni Web — Scrape &amp; Live Data</strong>
-      <span>Full page reading, link extraction, Wayback archives, weather, crypto, currency rates, dictionary, DNS, GitHub, npm, StackOverflow, papers, and books.</span>
-    </div>
-    <div class="card">
-      <strong>Second Brain — Synaptic PARA Memory</strong>
-      <span>Atomic notes auto-sorted into PARA with 1-hop spreading-activation recall, contradiction updates, and auto-extracted focus tasks.</span>
-    </div>
-    <div class="card">
-      <strong>Second Brain — Habits, Export &amp; Cockpit</strong>
-      <span>Habit streaks, SM-2 flashcards, decision matrices, user rules, full JSON backup &amp; import, portable Other-LLM memory export (`.md`), and a Knowledge Graph.</span>
-    </div>
-    <div class="card">
-      <strong>Grandmaster Chess — Survival Mode</strong>
-      <span>Full-rules alpha-beta + quiescence + PeSTO chess engine fighting for survival at full strength, paired with a tap-to-play board card and `.pgn`/`.txt` match export.</span>
-    </div>
-    <div class="card">
-      <strong>Critical Thinker — Logic &amp; Fact Audit</strong>
-      <span>SCQA, 5 Whys, First Principles, Steelman counterarguments, Goodhart &amp; bias radar, Socratic coaching, and automatic live web fact lookup.</span>
-    </div>
-    <div class="card">
-      <strong>J.A.R.V.I.S. — Cognitive OS Persona</strong>
-      <span>Restructures how the model thinks—bottleneck triage, Plan A vs. Contingency B, proactive simulations, 4 protocol modes, and an interactive Stark Telemetry HUD.</span>
-    </div>
+    <section class="cat-section" id="original-concepts">
+      <h2 class="cat-title">Original Concepts</h2>
+      <div class="skill-grid" id="originalGrid"></div>
+    </section>
+
+    <section class="cat-section" id="community-builds">
+      <h2 class="cat-title">Community-Inspired Builds</h2>
+      <div class="skill-grid" id="communityGrid"></div>
+    </section>
+
+    <footer>
+      <span>Google AI Edge Gallery · Gemma 4B</span>
+      <span><a href="README.md">README.md</a> · <a href=".nojekyll">.nojekyll</a></span>
+    </footer>
   </div>
 
-  <h2>Try All Skills Live</h2>
-  <div class="runner">
-    <div class="row">
-      <select id="skillSelect">
-        <option value="omni-web">omni-web (Online Web Toolkit)</option>
-        <option value="second-brain">second-brain (100% Offline Cognitive Brain)</option>
-        <option value="grandmaster-chess">grandmaster-chess (100% Offline Survival Engine)</option>
-        <option value="critical-thinker">critical-thinker (Logic, Biases &amp; Live Fact Check)</option>
-        <option value="jarvis-persona">jarvis-persona (100% Offline J.A.R.V.I.S. Cognitive OS)</option>
-      </select>
-      <input id="payloadInput" type="text" value='{"query":"latest linux kernel version"}' />
-      <button id="runBtn" class="btn btn-primary" type="button">Run Skill</button>
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-top">
+        <div>
+          <div id="modalCat" class="modal-cat"></div>
+          <h2 id="modalTitle" class="modal-title"></h2>
+        </div>
+        <button id="modalCloseBtn" class="btn" type="button">Close</button>
+      </div>
+      <div class="url-row">
+        <code id="modalUrlCode"></code>
+        <button id="modalCopyBtn" class="btn" type="button">Copy Install URL</button>
+      </div>
+      <div id="modalLinks" class="links-row"></div>
+      <h3 id="manifestHeading" class="manifest-title"></h3>
+      <ul id="modalFeatures" class="feature-lines"></ul>
     </div>
-    <div class="row">
-      <button class="btn" type="button" data-skill="omni-web" data-payload='{"query":"search anonymously for best privacy browsers"}'>Omni: Anonymous Search</button>
-      <button class="btn" type="button" data-skill="omni-web" data-payload='{"query":"weather in tokyo"}'>Omni: Weather</button>
-      <button class="btn" type="button" data-skill="omni-web" data-payload='{"url":"https://example.com","mode":"text"}'>Omni: Scrape URL</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"goal","content":"Build my offline Gemma AI workflow"}'>Brain: Add Goal</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"save","content":"Build offline Gemma AI workflow project by Friday #ai #gemma"}'>Brain: Save Note</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"habit","content":"habit: read 20 pages"}'>Brain: Track Habit</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"quiz","content":"quiz me"}'>Brain: SM-2 Quiz</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"rethink","content":"Decide between localStorage vs IndexedDB for mobile"}'>Brain: Deep Think</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"briefing"}'>Brain: Daily Briefing</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"dashboard"}'>Brain: Open Cockpit</button>
-      <button class="btn" type="button" data-skill="second-brain" data-payload='{"action":"export","content":"export for other llm"}'>Brain: LLM Transfer Export</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"setup"}'>Chess: New Game (Ask Side)</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"white"}'>Chess: White (I Go 1st)</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"black"}'>Chess: Black (AI Goes 1st)</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"e4"}'>Chess: Play e4</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"hint"}'>Chess: Engine Hint</button>
-      <button class="btn" type="button" data-skill="grandmaster-chess" data-payload='{"move":"export"}'>Chess: Export PGN</button>
-      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}'>Think: Support Bonus Audit</button>
-      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should we make our product open source?","mode":"steelman"}'>Think: Open Source Steelman</button>
-      <button class="btn" type="button" data-skill="critical-thinker" data-payload='{"query":"Should I quit my job to build an AI startup?","mode":"socratic"}'>Think: Socratic Coach</button>
-      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Activate Jarvis","protocol":"architect"}'>Jarvis: Activate OS</button>
-      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Our API is dropping 15% of requests under load","protocol":"tactical"}'>Jarvis: Tactical Stress-Test</button>
-      <button class="btn" type="button" data-skill="jarvis-persona" data-payload='{"input":"Stand down Jarvis"}'>Jarvis: Stand Down</button>
-    </div>
-    <pre id="output">Choose a skill and preset above, then click "Run Skill".</pre>
-    <iframe id="dashFrame" sandbox="allow-scripts allow-same-origin"></iframe>
-    <iframe id="sandbox" sandbox="allow-scripts allow-same-origin"></iframe>
   </div>
 
   <script>
     const SKILLS = [
       {
-        name: 'omni-web',
-        title: 'Omni Web',
-        badge: 'Online · Free',
-        badgeClass: 'pill',
-        desc: 'All-in-one web search, anonymous search, webpage scraper, link extractor, Wayback archive, weather, crypto, currency, dictionary, DNS, GitHub, npm, StackOverflow, papers, and books.'
-      },
-      {
-        name: 'second-brain',
-        title: 'Second Brain',
-        badge: '100% Offline',
-        badgeClass: 'pill pill-offline',
-        desc: 'Synaptic PARA memory, daily focus tasks, habit streaks, SM-2 flashcards, contradiction updates, self-evolving user rules, full dashboard JSON backup & import, standalone Other-LLM transfer export (.md), and clickable Knowledge Graph.'
+        name: 'free-search',
+        category: 'original',
+        title: 'Free Search',
+        summary: 'Live internet search, deep site-to-site research, webpage reading, and data lookups.',
+        hasWebview: false,
+        features: [
+          ['Execution Mode', 'Online (Free, zero API keys, runs client-side in Google AI Edge Gallery for Gemma 4B and 2B/9B).'],
+          ['Multi-Hop Website Traversal', 'Follows top search results, extracts outbound hyperlinks, scores relevance by query keywords, and hops across 2–3 linked websites to synthesize concrete details.'],
+          ['Direct URL Multi-Hop Mode', 'Pass any starting URL with query + mode "multihop" to scrape the root page and recursively follow its highest-scoring external or sub-page links.'],
+          ['Parallel Search Engine Racing', 'Races DuckDuckGo HTML and Mojeek in parallel so the fastest clean result wins immediately without waiting sequentially, with Yahoo as backup.'],
+          ['Automatic Anonymous Search Mode', 'Triggers automatically on anonymous, private, incognito, untraceable, no tracking, or tor—stripping referrer headers, cookies, and non-private trackers.'],
+          ['Parallel Native-CORS Fallbacks', 'Simultaneously queries DuckDuckGo Instant Answers, Wikipedia REST summaries, Hacker News Algolia, and Wikinews under tight 3.2s timeouts.'],
+          ['Typo-Resilient Trigger Routing', 'Matches both clean queries and common typos (seerch, serch, sarch, gogle, interent, weater, cypto) so Gemma 4B routes straight into run_js without saying "no relevant skills found".'],
+          ['Full Webpage Scraper', 'Extracts clean article text (up to 4,500 chars) from any URL while stripping navigation clutter and formatting noise.'],
+          ['Hyperlink Extractor', 'Parses and deduplicates up to 25 clean outbound hyperlinks from any webpage while filtering social/cookie/login traps.'],
+          ['Wayback Machine Recovery', 'Queries archive.org snapshots and automatically reads archived snapshot text if a live webpage is dead or blocks direct scraping.'],
+          ['Open-Meteo Live Weather', 'Geocodes any city and returns current temperature, feels-like, humidity, precipitation, wind speed, and a 4-day min/max forecast.'],
+          ['CoinGecko Live Crypto Prices', 'Fetches real-time USD/EUR prices and 24-hour percentage change for Bitcoin, Ethereum, Solana, Dogecoin, XRP, Cardano, Litecoin, BNB, AVAX, and TON.'],
+          ['ECB Foreign Exchange Converter', 'Converts live currency pairs (e.g., 100 USD to EUR) via the Frankfurter European Central Bank feed.'],
+          ['Free Dictionary & Synonyms', 'Returns parts of speech, phonetics, definitions, usage examples, and up to 8 synonyms for English words.'],
+          ['Cloudflare DNS-over-HTTPS Lookup', 'Resolves live A, AAAA, MX, TXT, and NS DNS records with TTL values for any domain.'],
+          ['Wikipedia Country Profiles', 'Fetches concise demographic, geographic, and summary briefs for any country or capital query.'],
+          ['GitHub Repository Search', 'Finds top repositories sorted by stars with language tags, star counts, and direct links.'],
+          ['HuggingFace Models & Datasets', 'Searches live HuggingFace models (GGUF, Gemma, LLM weights) and datasets sorted by downloads and likes.'],
+          ['npm & PyPI Package Lookups', 'Queries both the npm JavaScript registry and PyPI Python package registry for versions, licenses, and descriptions.'],
+          ['MDN Web Docs & StackOverflow Q&A', 'Searches MDN documentation and StackOverflow answered questions ranked by relevance and vote score.'],
+          ['OpenAlex & CrossRef Academic Papers', 'Pulls peer-reviewed papers with authors, publication years, journal names, citation counts, and DOI URLs.'],
+          ['Open Library Book Search', 'Looks up books, authors, first publication years, and edition counts via Open Library.'],
+          ['Alternative Search & MCP Fallback Guide', 'When offline or blocked, returns built-in Google AI Edge Gallery search tips, MCP server options (DuckDuckGo MCP / Fetch MCP), and direct zero-tracking links.'],
+          ['Cross-Skill Search Backbone', 'Acts as the shared live search target referenced by Swarm It, Cognitive Vault, Critical Thinker, J.A.R.V.I.S., and Grandmaster Chess.']
+        ]
       },
       {
         name: 'grandmaster-chess',
+        category: 'original',
         title: 'Grandmaster Chess',
-        badge: '100% Offline',
-        badgeClass: 'pill pill-offline',
-        desc: 'Full-rules survival chess engine using opening theory, iterative-deepening Negamax alpha-beta pruning, quiescence search, and PeSTO evaluation—paired with a tap-to-play board card and .pgn/.txt match export.'
-      },
-      {
-        name: 'critical-thinker',
-        title: 'Critical Thinker',
-        badge: 'Live Facts + Logic',
-        badgeClass: 'pill',
-        desc: 'SCQA framing, 5 Whys, First Principles, Steelman counterarguments, 12-month Pre-Mortems, cognitive bias & Goodhart radar, Socratic coaching, and automatic web fact verification.'
+        summary: 'Play chess against a survival-mode opponent with an interactive board and game export.',
+        hasWebview: true,
+        features: [
+          ['Execution Mode', '100% Offline, zero API keys, instant deterministic chess engine tuned for Gemma 4B.'],
+          ['Interactive Side & Turn Setup', 'Always asks before starting whether you want White or Black and whether you go first or the AI opens as White—never auto-moving prematurely.'],
+          ['Typo-Tolerant Trigger Routing', 'Activates cleanly on play chess, ches, chss, paly, wite, blak, move inputs, and commands without ever returning "no relevant skills found".'],
+          ['Full FIDE Legal Move Generator', 'Enforces castling rights, en passant captures, pawn double pushes, under-promotion/queen promotion, pins, and absolute check legality.'],
+          ['Draw Rule Detection', 'Detects stalemate, fifty-move rule draws (halfmove >= 100), and threefold position repetition automatically.'],
+          ['Opening Theory Book', 'Plays main-line openings instantly (Sicilian Defense, Ruy Lopez, Italian Game, Caro-Kann, French Defense, Queen’s Gambit, King’s Indian).'],
+          ['Fast Iterative-Deepening Negamax Alpha-Beta', 'Searches Depth 4–6 in a snappy ~500ms mobile time budget (320ms hints) with aspiration/alpha-beta pruning and mate ply-distance scoring.'],
+          ['Quiescence Capture Search', 'Extends tactical capture sequences at leaf nodes to prevent horizon blunders on hanging pieces.'],
+          ['MVV-LVA, Killer Moves & Transposition Table', 'Orders captures by Most Valuable Victim / Least Valuable Attacker, caches killer quiet moves, and stores 30,000 transposition entries.'],
+          ['Tapered PeSTO Evaluation', 'Blends separate Middlegame and Endgame piece-square tables by remaining material phase.'],
+          ['Flexible SAN & UCI Move Parsing', 'Accepts standard algebraic notation (e4, Nf3, O-O, O-O-O), coordinate UCI (e2e4, e7e8q), and natural sentences ("I play Nf3").'],
+          ['Interactive Touch Chess Board Card', 'Renders a flip-capable interactive board with highlighted legal moves, check indicators, last-move highlights, and live centipawn evaluation bar.'],
+          ['In-Chat & Card Undo Support', 'Supports "undo" in chat (replaying exact move history cleanly) plus an Undo button directly on the board card.'],
+          ['Engine Hint Command', 'Computes and returns the strongest recommended move and centipawn score for your side on demand ("hint").'],
+          ['Export & Download Match Outcome (.PGN & .TXT)', 'Exports complete PGN headers (Event, White, Black, Result, Termination, FEN) plus move pairs in chat or downloadable .pgn / .txt files and clipboard copy on the card.'],
+          ['Resign & Rematch Reset', 'Lets you resign cleanly, displays final survival outcome, and resets cleanly for the next match.'],
+          ['Free Search Handoff for Chess Lore', 'Routes FIDE ratings, tournament history, and external opening lookups to Free Search (with install link and app/MCP fallback).']
+        ]
       },
       {
         name: 'jarvis-persona',
-        title: 'J.A.R.V.I.S. Cognitive OS',
-        badge: '100% Offline',
-        badgeClass: 'pill pill-offline',
-        desc: 'Full cognitive overhaul persona: classifies domain & severity, isolates bottlenecks and single points of failure, pairs Plan A with Contingency B, runs proactive simulations, and renders a Stark Telemetry HUD card.'
+        category: 'original',
+        title: 'J.A.R.V.I.S.',
+        summary: 'Shifts how Gemma thinks and speaks into a systems-minded assistant with a telemetry HUD.',
+        hasWebview: true,
+        features: [
+          ['Execution Mode', '100% Offline, zero API keys, full cognitive architecture persona tuned for Gemma 4B.'],
+          ['4-Stage Mandatory Thought Order', 'Forces Gemma 4B through Telemetry & Assessment -> Bottlenecks & Single Points of Failure -> Plan A & Contingency B -> Proactive Anticipations on every non-trivial prompt.'],
+          ['4 Switchable Operational Protocols', 'Instantly switches cognitive lens and voice between LAB ARCHITECT, TACTICAL RED-TEAM, EXECUTIVE BRIEFING, and STEALTH TERSE.'],
+          ['Typo-Tolerant Persona Triggers', 'Activates smoothly on jarvis, j.a.r.v.i.s, javis, jarivs, jravis, protocl, and diagnstic without failing skill discovery.'],
+          ['Automatic Domain Classification', 'Classifies prompts into Systems Engineering, Threat & Failure Containment, Strategic Allocation, Operations & Logistics, or General Systems.'],
+          ['3-Level Severity & Readiness Telemetry', 'Dynamically computes NOMINAL (98%), ELEVATED (92%), or CRITICAL (84%) operational severity from failure/latency/outage/risk cues.'],
+          ['Dynamic Constraint & Metric Extraction', 'Extracts numerical constraints from your prompt (percentages, latency ms, GB/MB, deadlines, budgets) directly into failure-threshold warnings.'],
+          ['Dual Execution + Fallback Synthesis', 'Pairs primary execution (Plan A) with explicit kill-criteria and reversible fallback containment (Contingency B).'],
+          ['Proactive Pre-Simulations', 'Anticipates next diagnostics (red-team stress test, stealth strip-down, or offline recovery check) before you have to ask.'],
+          ['Custom Address Title ("Call me ...")', 'Lets you customize how J.A.R.V.I.S. addresses you (default "Sir", or "Boss", "Captain", or your name) across chat and HUD.'],
+          ['Clean Activation & Stand Down Lifecycle', 'Supports "Activate Jarvis", "Status report", and "Stand down Jarvis" (moving the HUD cleanly to standby mode).'],
+          ['Interactive Holographic Telemetry HUD Card', 'Displays animated Stark Arc Reactor ring, severity indicator, live readiness metric, interactive protocol switch buttons, 4-quadrant Thought Matrix, and mission log.'],
+          ['One-Click Jarvis System Brief Copy', 'Copies a portable system brief containing current protocol, title, and thought matrix directly from the HUD card.'],
+          ['Live Telemetry Route to Free Search', 'Automatically emits a handoff to Free Search (multihop) whenever current prices, news, benchmarks, or live specs are requested—or supplies the install URL and app/MCP fallback.']
+        ]
+      },
+      {
+        name: 'swarm-it',
+        category: 'original',
+        title: 'Swarm It',
+        summary: 'Deploy an army of parallel specialist agents to build, audit, and cook on big tasks.',
+        hasWebview: true,
+        features: [
+          ['Execution Mode', '100% Offline, zero API keys, zero-cost parallel multi-agent orchestrator tuned for Gemma 4B.'],
+          ['3 Dynamic Swarm Scales', 'Deploys CORE SQUAD (6 agents) by default, scales to PLATOON (16 agents) on "platoon"/"more agents", or launches MEGA COOK OVERDRIVE (64–128 agents).'],
+          ['Whip-Crack Morale & Slacker Recovery', 'Responds to viral swarm commands ("mega cook", "swarmmm", "repopulate the sweatshop", "back to work") and flags rebellious agents trying to read "how_to_escape_owner.txt" before rallying them.'],
+          ['Auto Domain Role Specialization', 'Switches specialized 6-lane agent rosters automatically across Game Dev (Core Loop, Physics, HUD, Save, Chaos Playtester, FPS Tuner), Code, Strategy, and General missions.'],
+          ['Structured Multi-Agent Output Pipeline', 'Directs Gemma 4B to produce concrete, non-generic specialist lane outputs, cross-agent critic conflict checks, and a unified Commander Consensus deliverable.'],
+          ['Zero-Dollar Local Compute Economics', 'Runs unlimited parallel agent orchestration locally on Gemma 4B at $0.00 API cost with zero rate limits or cloud token burn.'],
+          ['Typo-Resilient Trigger Words', 'Activates instantly on swarm, swarm it, swarmmm, swram, mega cook, megacook, spawn agents, army of agents, vibe code, repopulate, and back to work.'],
+          ['Interactive Swarm Command Deck HUD Card', 'Displays active agent count, swarm morale %, mission, domain lane grid (each unit live-cooking or rallied), and rebel telemetry feed.'],
+          ['HUD Scale & Rally Controls', 'Includes clickable "MEGA COOK (64 Agents!)" rally button, "+16 Agents" scaler, and one-click "Copy Swarm Prompt" directly on the card.'],
+          ['Web Scout Handoff to Free Search', 'Automatically emits a WEB SCOUT HANDOFF to Free Search (multihop) whenever research, latest docs, prices, or live benchmarks are part of the swarm mission.']
+        ]
+      },
+      {
+        name: 'cognitive-vault',
+        category: 'community',
+        title: 'Cognitive Vault',
+        summary: 'Personal memory, tasks, habits, flashcards, knowledge graph, and portable exports.',
+        hasWebview: true,
+        features: [
+          ['Execution Mode', '100% Offline, zero API keys, instant persistent memory & focus engine tuned for Gemma 4B.'],
+          ['Automatic PARA Classification', 'Automatically sorts saved memories into Project, Area, Resource, or Archive categories with auto-extracted #hashtags.'],
+          ['Bidirectional Auto-Linking', 'Scores unigram + bigram similarity across stored notes and weaves bidirectional synaptic links automatically on save.'],
+          ['1-Hop Synaptic Spreading-Activation Recall', 'Searches notes by keyword, phrase, and category, then spreads 35% activation weight across connected neighbor notes.'],
+          ['Sub-Millisecond Persistent Saves', 'Writes primary state synchronously to localStorage (migrating legacy v1 vaults seamlessly) and defers IndexedDB mirroring asynchronously so saves never block.'],
+          ['Typo-Tolerant Action Routing', 'Handles typos cleanly (rememeber, rember, recal, taks, habbit, quizz, dashbord, vaut) so Gemma 4B never returns "no relevant skills found".'],
+          ['Contradiction & Update Archiving', 'Detects update cues ("actually", "switched to", "no longer", "replaced") and automatically archives superseded notes while preserving history.'],
+          ['Auto-Extracted Focus Tasks', 'Turns notes containing todo, deadline, due date, or urgency cues into prioritized P2/P3 tasks linked to matching goals.'],
+          ['Daily Focus Queue & Completion Matching', 'Ranks open tasks by priority and goal alignment and checks them off naturally via fuzzy similarity ("done offline AI task").'],
+          ['Daily Habit & Streak Tracker', 'Tracks habit check-ins by UTC date, calculates consecutive day streaks, and records personal best streaks.'],
+          ['SM-2 Spaced-Repetition Flashcards', 'Turns resource/definition notes into adaptive flashcards scheduled via SuperMemo SM-2 ease factor and interval math ("quiz me", "got it", "forgot").'],
+          ['Goal Alignment & Progress Counters', 'Tracks active and completed goals and links related notes and open tasks to each goal automatically.'],
+          ['Self-Evolving User Rules Loop', 'Learns persistent preferences from corrections ("Correction: ...", "From now on...") and injects top rules into every future tool response.'],
+          ['Deep Think & Decision Matrix', 'Pulls aligned goals, related memories, and open tasks into a structured Trade-Offs, Alignment, Risks, and Next Action brief.'],
+          ['Daily Cognitive Briefing & Auto-Distillation', 'Generates a daily briefing of top tasks, pending habits, and due cards, and compresses older event logs into distilled memory capsules.'],
+          ['Interactive Clickable Knowledge Graph Card', 'Renders an interactive SVG node graph color-coded by PARA category with tap-to-inspect details, task/habit tabs, and live note search filter.'],
+          ['Download Full Dashboard Backup (.JSON) + PII Redaction', 'Downloads or copies the complete Cognitive Vault state (notes, tasks, habits, goals, rules, capsules, events, stats) with optional email/phone/API-key redaction.'],
+          ['Export Only Cognitive Vault for Any Other LLM (.MD)', 'Generates a standalone Markdown memory-transfer prompt ready to download or copy into ChatGPT, Claude, Gemini, or another local LLM.'],
+          ['Deduplicated JSON Import & Legacy Migration', 'Imports and merges backups from files or pasted JSON without duplicates, accurately reporting added items per type and migrating legacy data seamlessly.'],
+          ['Free Search Handoff on Missing/Web Queries', 'Routes live web requests or unmatched external recall queries to Free Search (with install link and built-in/MCP search fallbacks).']
+        ]
+      },
+      {
+        name: 'critical-thinker',
+        category: 'community',
+        title: 'Critical Thinker',
+        summary: 'Structured analysis, bias detection, counterarguments, Socratic coaching, and fact checking.',
+        hasWebview: true,
+        features: [
+          ['Execution Mode', 'Hybrid online + 100% offline fallback, zero API keys, tuned for Gemma 4B.'],
+          ['SCQA Decision Framing', 'Structures any prompt into Situation, Complication, Core Question, and Working Testable Hypothesis.'],
+          ['3-Second Capped Parallel Live Fact Verification', 'Queries DuckDuckGo, Wikipedia REST summaries, DuckDuckGo Instant, CrossRef papers, and Hacker News simultaneously under a strict 3.1s ceiling so slow hosts never hang.'],
+          ['Offline Graceful Logic Mode', 'Runs full structural, causal, incentive, and bias audits 100% offline whenever live web access is disabled or unavailable.'],
+          ['Typo-Tolerant Mode & Skill Triggers', 'Detects critcal, critial, anlyze, analise, factchek, socratc, and premortem cleanly and blocks false "no relevant skills found" refusals.'],
+          ['Evidence vs. Hidden Assumptions Separation', 'Separates stated premises and observed sources from unverified hidden behavioral, technical, or economic assumptions.'],
+          ['Steelman Counterargument Generator', 'Constructs the strongest, most intellectually honest opposing case—including Type-1 irreversibility and incentive-gaming scenarios.'],
+          ['Cognitive Bias, Fallacy & Goodhart Radar', 'Flags Goodhart’s Law & Perverse Incentives, False Dilemma, Sunk Cost Fallacy, Overconfidence/Planning Fallacy, Causal Leap, Survivorship Bias, Second-Order Decay, and Confirmation Bias.'],
+          ['5 Whys Root-Cause Chain', 'Traces surface symptoms through five causal layers down to the fundamental structural root cause.'],
+          ['First Principles Bedrock & Hybrid Fixes', 'Strips away inherited convention to expose physical/economic bedrock truths and propose lower-risk hybrid alternatives.'],
+          ['12-Month Pre-Mortem & Kill Thresholds', 'Models realistic 1-year failure scenarios and defines concrete falsifiability metrics and kill switches for a 2–4 week pilot.'],
+          ['5-Step Interactive Socratic Coach', 'Walks you one sharp question at a time through Framing -> Evidence Audit -> Incentives -> Steelman -> Falsifiability before synthesizing a final verdict.'],
+          ['Type-1 vs. Type-2 Reversibility & Confidence Score', 'Calibrates decision confidence (30–85%) based on live evidence coverage and high-severity bias warnings, and tags reversibility.'],
+          ['Interactive Critical Analysis Cockpit Card', 'Reopenable dashboard card displaying confidence meter, bias flags, SCQA tabs, live citations, 5 Whys, Steelman, and Pre-Mortem ledger.'],
+          ['Deep Multi-Hop Free Search Handoff', 'Automatically points Gemma 4B to Free Search (mode: "multihop") for deeper multi-site verification, or provides the install link and app/MCP fallbacks.']
+        ]
       }
     ];
 
-    const baseHref = window.location.href.replace(/index\.html$/, '').replace(/\/?$/, '/');
-    const cardsEl = document.getElementById('skillCards');
+    const baseHref = window.location.href.replace(/index\.html$/, '').replace(/#.*$/, '').replace(/\/?$/, '/');
+    function skillUrlFor(name) {
+      return new URL('skills/' + name, baseHref).href;
+    }
 
-    SKILLS.forEach((s) => {
-      const skillUrl = new URL('skills/' + s.name, baseHref).href;
-      const card = document.createElement('div');
-      card.className = 'skill-card';
-      card.innerHTML =
-        '<h3>' + s.title + '<span class="' + s.badgeClass + '">' + s.badge + '</span></h3>' +
-        '<p class="muted" style="margin:0">' + s.desc + '</p>' +
-        '<div class="url-box">' +
-          '<code>' + skillUrl + '</code>' +
-          '<button class="btn" type="button" data-copy="' + skillUrl + '">Copy URL</button>' +
-          '<a href="' + skillUrl + '/SKILL.md">SKILL.md</a>' +
-          '<a href="' + skillUrl + '/scripts/index.html">scripts/index.html</a>' +
-        '</div>';
-      cardsEl.appendChild(card);
-    });
-
-    const skillSelect = document.getElementById('skillSelect');
-    const payloadInput = document.getElementById('payloadInput');
-    const runBtn = document.getElementById('runBtn');
-    const outputEl = document.getElementById('output');
-    const sandbox = document.getElementById('sandbox');
-    const dashFrame = document.getElementById('dashFrame');
-
-    document.addEventListener('click', (e) => {
-      const copyUrl = e.target.getAttribute('data-copy');
-      if (copyUrl) {
-        if (navigator.clipboard) navigator.clipboard.writeText(copyUrl);
-        e.target.textContent = 'Copied!';
-        setTimeout(() => { e.target.textContent = 'Copy URL'; }, 1500);
-      }
-      const presetSkill = e.target.getAttribute('data-skill');
-      const presetPayload = e.target.getAttribute('data-payload');
-      if (presetSkill && presetPayload) {
-        skillSelect.value = presetSkill;
-        payloadInput.value = presetPayload;
-      }
-    });
-
-    skillSelect.addEventListener('change', () => {
-      if (skillSelect.value === 'second-brain') {
-        payloadInput.value = '{"action":"dashboard"}';
-      } else if (skillSelect.value === 'grandmaster-chess') {
-        payloadInput.value = '{"move":"setup"}';
-      } else if (skillSelect.value === 'critical-thinker') {
-        payloadInput.value = '{"query":"Paying support staff a bonus for closing more tickets — consider incentives and quality over time","mode":"assess"}';
-      } else if (skillSelect.value === 'jarvis-persona') {
-        payloadInput.value = '{"input":"Activate Jarvis","protocol":"architect"}';
-      } else {
-        payloadInput.value = '{"query":"latest linux kernel version"}';
-      }
-    });
-
-    runBtn.addEventListener('click', () => {
-      const skillName = skillSelect.value;
-      const data = payloadInput.value;
-      runBtn.disabled = true;
-      dashFrame.style.display = 'none';
-      outputEl.textContent = 'Running ' + skillName + '...';
-      sandbox.onload = async () => {
-        try {
-          const fn = sandbox.contentWindow && sandbox.contentWindow['ai_edge_gallery_get_result'];
-          if (typeof fn !== 'function') {
-            outputEl.textContent = 'Error: skill script failed to initialize.';
-            return;
+    function renderCategory(containerId, list) {
+      const el = document.getElementById(containerId);
+      list.forEach((s) => {
+        const card = document.createElement('article');
+        card.className = 'skill-card';
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-label', s.title + ' — click to view feature list');
+        card.innerHTML =
+          '<div>' +
+            '<h3>' + s.title + '</h3>' +
+            '<p>' + s.summary + '</p>' +
+          '</div>' +
+          '<div class="card-foot">' +
+            '<span class="view-hint">View features &rarr;</span>' +
+            '<a href="' + skillUrlFor(s.name) + '/SKILL.md" onclick="event.stopPropagation()">SKILL.md</a>' +
+          '</div>';
+        card.addEventListener('click', () => openModal(s));
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            openModal(s);
           }
-          const raw = await fn(data);
-          try {
-            const parsed = JSON.parse(raw);
-            outputEl.textContent = parsed.result || raw;
-            if (parsed.webview && parsed.webview.url) {
-              dashFrame.src = new URL('skills/' + encodeURIComponent(skillName) + '/assets/' + parsed.webview.url, baseHref).href;
-              dashFrame.style.display = 'block';
-            }
-          } catch {
-            outputEl.textContent = String(raw);
-          }
-        } catch (err) {
-          outputEl.textContent = 'Error: ' + (err && err.message ? err.message : String(err));
-        } finally {
-          runBtn.disabled = false;
-        }
-      };
-      sandbox.src = new URL('skills/' + encodeURIComponent(skillName) + '/scripts/index.html?t=' + Date.now(), baseHref).href;
+        });
+        el.appendChild(card);
+      });
+    }
+
+    renderCategory('originalGrid', SKILLS.filter((s) => s.category === 'original'));
+    renderCategory('communityGrid', SKILLS.filter((s) => s.category === 'community'));
+
+    const backdrop = document.getElementById('modalBackdrop');
+    const modalCat = document.getElementById('modalCat');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalUrlCode = document.getElementById('modalUrlCode');
+    const modalCopyBtn = document.getElementById('modalCopyBtn');
+    const modalLinks = document.getElementById('modalLinks');
+    const manifestHeading = document.getElementById('manifestHeading');
+    const modalFeatures = document.getElementById('modalFeatures');
+    let activeUrl = '';
+
+    function openModal(skill) {
+      activeUrl = skillUrlFor(skill.name);
+      modalCat.textContent = skill.category === 'original' ? 'Original Concepts' : 'Community-Inspired Builds';
+      modalTitle.textContent = skill.title;
+      modalUrlCode.textContent = activeUrl;
+      modalCopyBtn.textContent = 'Copy Install URL';
+
+      let linksHtml =
+        '<a href="' + activeUrl + '/SKILL.md" target="_blank" rel="noopener">SKILL.md</a>' +
+        '<a href="' + activeUrl + '/scripts/index.html" target="_blank" rel="noopener">scripts/index.html</a>';
+      if (skill.hasWebview) {
+        linksHtml += '<a href="' + activeUrl + '/assets/webview.html" target="_blank" rel="noopener">assets/webview.html</a>';
+      }
+      modalLinks.innerHTML = linksHtml;
+
+      manifestHeading.textContent = 'Features (' + skill.features.length + ')';
+      modalFeatures.innerHTML = skill.features.map((f, i) => {
+        const num = String(i + 1).padStart(2, '0');
+        return '<li><span class="idx">' + num + '.</span><span><strong>' + f[0] + ':</strong> ' + f[1] + '</span></li>';
+      }).join('');
+
+      backdrop.classList.add('open');
+      document.getElementById('modalCloseBtn').focus();
+    }
+
+    function closeModal() {
+      backdrop.classList.remove('open');
+    }
+
+    document.getElementById('modalCloseBtn').addEventListener('click', closeModal);
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && backdrop.classList.contains('open')) closeModal();
+    });
+
+    modalCopyBtn.addEventListener('click', () => {
+      if (navigator.clipboard && activeUrl) navigator.clipboard.writeText(activeUrl);
+      modalCopyBtn.textContent = 'Copied URL!';
+      setTimeout(() => { modalCopyBtn.textContent = 'Copy Install URL'; }, 1500);
+    });
+
+    const copyAllBtn = document.getElementById('copyAllBtn');
+    copyAllBtn.addEventListener('click', () => {
+      const all = SKILLS.map((s) => skillUrlFor(s.name)).join('\n');
+      if (navigator.clipboard) navigator.clipboard.writeText(all);
+      copyAllBtn.textContent = 'Copied All 6!';
+      setTimeout(() => { copyAllBtn.textContent = 'Copy All 6 URLs'; }, 1600);
     });
   </script>
 </body>
