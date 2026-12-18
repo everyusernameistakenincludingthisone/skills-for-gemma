@@ -19,5 +19,5 @@ Always invoke this skill immediately whenever the user (even with typos like `se
      - `{"url": "https://example.com", "mode": "text"}` to read and scrape full page content (automatically falls back to Wayback archived text if live fetch fails)
      - `{"url": "https://example.com", "mode": "links"}` to extract hyperlinks from a page
      - `{"url": "https://example.com", "mode": "wayback"}` to check Internet Archive Wayback snapshots
-2. Read the returned multi-hop trace, extracted facts, and citations carefully.
-3. Deliver a thorough, unrestricted answer grounded in the fetched data, citing all source URLs. If live web access is unavailable in the environment, share the returned built-in app search, MCP bridge, and direct privacy search links.
+2. Read the returned multi-hop trace, extracted facts, focus rule, and citations carefully.
+3. **Answer Exactly What Was Asked**: Deliver the exact information requested (for example, if asked for *reviews*, give critic scores, review consensus, praise/complaints—do NOT substitute unrelated cast or plot trivia). If specific details like critic reviews are not published yet, state that explicitly and cite the returned URLs.

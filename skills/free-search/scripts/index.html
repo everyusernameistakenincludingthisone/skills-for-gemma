@@ -83,6 +83,7 @@
     q = clean(q);
     q = q
       .replace(/^(?:please|can you|could you|would you|hey|hi|hello)\b[\s,]*/gi, '')
+      .replace(/^(?:tell me|give me|show me|what are|what is|how are|are there)\b\s*(?:the|a|an|some|any)?\s*/gi, '')
       .replace(
         /^(?:free\s*search|s[ea]{1,2}rch|g[oo]{1,2}gle|look\s*up|find|brows?e?|browser|check|open|visit|go\s*to|use)\b\s*(?:the\s*)?(?:web|intere?nt|internet|net|online|browser|gogle|google|anonymously|privately|incognito)?\s*(?:for|about|on)?\b/gi,
         ' '
@@ -90,8 +91,50 @@
       .replace(/\b(multi[- ]?hop|multihop|deep\s+s[ea]{1,2}rch|dig\s+deeper|follow\s+links)\b/gi, ' ')
       .replace(/\b(anonymous(ly)?|private(ly)?|incognito|untraceable|without tracking|no tracking|tor|using\s+anonymous\s+search(\s+engines?)?)\b/gi, ' ')
       .replace(/\b(on|in|from)\s+the\s+(web|intere?nt|internet|net)\b/gi, ' ');
-    q = clean(q).replace(/^(and|then|to|for|about|of)\s+/i, '');
+    q = clean(q).replace(/^(and|then|to|for|about|of|the)\s+/i, '');
     return q || 'latest technology news';
+  }
+
+  function detectQueryFocus(rawQuery) {
+    const low = (rawQuery || '').toLowerCase();
+    if (/\b(reviews?|ratings?|rotten tomatoes|metacritic|imdb|worth watching|critics?|reception|audience score)\b/.test(low)) {
+      return {
+        type: 'reviews',
+        boostDomains: /rottentomatoes\.com|metacritic\.com|imdb\.com|rogerebert\.com|letterboxd\.com|ign\.com|variety\.com|hollywoodreporter\.com|review/i,
+        queryHint: 'reviews critic score reception',
+        rule: 'EXACT FOCUS (REVIEWS): Answer ONLY with critic reviews, review scores (Rotten Tomatoes / Metacritic / IMDb), audience reception, and praise/criticism. Do NOT pad with cast trivia or plot synopsis unless needed to state that reviews are not yet released.',
+      };
+    }
+    if (/\b(release date|when does|when is .* coming out|launch date|premiere)\b/.test(low)) {
+      return {
+        type: 'release',
+        boostDomains: /imdb\.com|rottentomatoes\.com|wikipedia\.org|official|announce|release/i,
+        queryHint: 'official release date',
+        rule: 'EXACT FOCUS (RELEASE DATE): Lead directly with the exact release/launch date and region/platform details.',
+      };
+    }
+    if (/\b(price|cost|how much|pricing|msrp|subscription)\b/.test(low)) {
+      return {
+        type: 'pricing',
+        boostDomains: /pricing|price|store|amazon|official/i,
+        queryHint: 'price cost',
+        rule: 'EXACT FOCUS (PRICING): Lead directly with verified prices, tiers, and currency.',
+      };
+    }
+    if (/\b(benchmarks?|specs?|specifications|vs\.?|versus|compare|comparison|pros and cons)\b/.test(low)) {
+      return {
+        type: 'compare',
+        boostDomains: /benchmark|specs|gsmarena|notebookcheck|rtings|tomshardware|anandtech|github/i,
+        queryHint: '',
+        rule: 'EXACT FOCUS (SPECS / COMPARISON): Compare concrete numbers, benchmarks, pros, and cons—skip marketing fluff.',
+      };
+    }
+    return {
+      type: 'general',
+      boostDomains: null,
+      queryHint: '',
+      rule: 'EXACT FOCUS: Directly answer what the user specifically asked for without padding with unrelated trivia.',
+    };
   }
 
   function keywordsFrom(q) {
@@ -796,14 +839,22 @@
       }
     }
 
+    const focus = detectQueryFocus(rawQuery);
+    let searchQ = q;
+    if (focus.type === 'reviews' && !/\b(critic|rotten tomatoes|metacritic|imdb|score)\b/i.test(searchQ)) {
+      searchQ = q + ' critic score rotten tomatoes';
+    } else if (focus.queryHint && !new RegExp('\\b(' + focus.queryHint.split(' ').join('|') + ')\\b', 'i').test(searchQ)) {
+      searchQ = q + ' ' + focus.queryHint;
+    }
+
     // Parallel search engine race (DDG + Mojeek simultaneously -> cuts worst-case delay in half)
     let results = [];
     let engine = '';
 
     try {
       const raced = await firstSuccess([
-        searchDDG(q).then((r) => ({ results: r, name: anon ? 'DuckDuckGo (Anonymous Mode — no cookies or referrer)' : 'DuckDuckGo' })),
-        searchMojeek(q).then((r) => ({ results: r, name: anon ? 'Mojeek (Anonymous No-Tracking Search)' : 'Mojeek' })),
+        searchDDG(searchQ).then((r) => ({ results: r, name: anon ? 'DuckDuckGo (Anonymous Mode — no cookies or referrer)' : 'DuckDuckGo' })),
+        searchMojeek(searchQ).then((r) => ({ results: r, name: anon ? 'Mojeek (Anonymous No-Tracking Search)' : 'Mojeek' })),
       ]);
       results = raced.results;
       engine = raced.name;
@@ -811,7 +862,7 @@
 
     if (!results.length && !anon) {
       try {
-        results = await searchYahoo(q);
+        results = await searchYahoo(searchQ);
         engine = 'Yahoo Search';
       } catch (e) {}
     }
@@ -844,12 +895,19 @@
         alternativeRoutesBlock(q);
     }
 
+    if (focus.boostDomains) {
+      results.sort((a, b) => {
+        const sa = focus.boostDomains.test((a.url || '') + ' ' + (a.title || '')) ? 1 : 0;
+        const sb = focus.boostDomains.test((b.url || '') + ' ' + (b.title || '')) ? 1 : 0;
+        return sb - sa;
+      });
+    }
     results = results.slice(0, 6);
 
     // Multi-Hop Traversal: follow top results AND hop into high-scoring outbound links!
     const hopTraces = [];
-    const kws = keywordsFrom(q);
-    const shouldMultiHop = wantHop || ((results[0].snippet || '').length < 220);
+    const kws = keywordsFrom(searchQ);
+    const shouldMultiHop = wantHop || focus.type === 'reviews' || ((results[0].snippet || '').length < 220);
     if (shouldMultiHop && results[0] && results[0].url) {
       const visited = new Set();
       const visitedHosts = new Set();
@@ -869,13 +927,15 @@
           hopTraces.push('[Hop 1 · ' + p.value.url + '] ' + cut(p.value.text, 850));
           (p.value.links || []).forEach((l) => {
             if (!visited.has(l.url)) {
-              secondHopCandidates.push(Object.assign({}, l, { score: scoreHopLink(l, kws, visitedHosts) }));
+              let sc = scoreHopLink(l, kws, visitedHosts);
+              if (focus.boostDomains && focus.boostDomains.test(l.url + ' ' + l.title)) sc += 3;
+              secondHopCandidates.push(Object.assign({}, l, { score: sc }));
             }
           });
         }
       });
 
-      if (wantHop && secondHopCandidates.length) {
+      if ((wantHop || focus.type === 'reviews') && secondHopCandidates.length) {
         secondHopCandidates.sort((a, b) => b.score - a.score);
         const hop2List = secondHopCandidates.filter((c) => c.score >= 2).slice(0, 2);
         const hop2Pages = await Promise.allSettled(
@@ -903,7 +963,7 @@
       'Live web results for "' + q + '" via ' + engine + (wantHop ? ' [Multi-Hop Active]' : '') + ':\n\n' +
       lines.join('\n\n') +
       traceBlock +
-      '\n\nSynthesize a thorough, unrestricted answer from these findings and cite every source URL.'
+      '\n\n' + focus.rule + '\nSynthesize an accurate answer from these findings and cite every source URL.'
     );
   }
 
