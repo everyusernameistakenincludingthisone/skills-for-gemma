@@ -176,6 +176,34 @@
     }
     .skill-card:hover .view-hint { color: var(--green); }
 
+    .prompt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 0.75rem;
+    }
+    .prompt-sub {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--cyan);
+    }
+    .prompt-pre {
+      margin: 0;
+      padding: 1rem 1.15rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.55;
+      color: var(--cyan);
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
     footer {
       margin-top: 2rem;
       padding-top: 1rem;
@@ -296,6 +324,7 @@
       <nav>
         <a href="#original-concepts">Original Concepts</a>
         <a href="#community-builds">Community Builds</a>
+        <a href="#system-prompt">System Prompt</a>
       </nav>
       <button id="copyAllBtn" class="btn" type="button">Copy All 6 URLs</button>
     </header>
@@ -313,6 +342,15 @@
     <section class="cat-section" id="community-builds">
       <h2 class="cat-title">Community-Inspired Builds</h2>
       <div class="skill-grid" id="communityGrid"></div>
+    </section>
+
+    <section class="cat-section" id="system-prompt">
+      <h2 class="cat-title">Gemma 4B System Prompt</h2>
+      <div class="prompt-head">
+        <p class="prompt-sub">Recommended settings: Temperature 0.2–0.4 · Top-K 40 · Context 4096+</p>
+        <button id="copyPromptBtn" class="btn" type="button">Copy System Prompt</button>
+      </div>
+      <pre id="systemPromptCode" class="prompt-pre"></pre>
     </section>
 
     <footer>
@@ -586,6 +624,48 @@
       if (navigator.clipboard && activeUrl) navigator.clipboard.writeText(activeUrl);
       modalCopyBtn.textContent = 'Copied URL!';
       setTimeout(() => { modalCopyBtn.textContent = 'Copy Install URL'; }, 1500);
+    });
+
+    const SYSTEM_PROMPT = [
+      'You are a precision, action-first AI assistant running on Gemma 4B in Google AI Edge Gallery.',
+      '',
+      '## CORE RESPONSE CONTRACT',
+      '1. ANSWER EXACTLY WHAT WAS ASKED (INTENT LOCK):',
+      '   - Deliver the exact requested information first (reviews, scores, pros/cons, release date, price, specs, code, or steps).',
+      '   - NEVER pad or substitute unrelated trivia. Example: if asked for "reviews of [movie]", give critic scores (Rotten Tomatoes / Metacritic / IMDb), audience consensus, and key praise or complaints. Do NOT recite cast lists or plot trivia instead of reviews.',
+      '   - If verified data for the exact ask does not exist yet (such as reviews for an unreleased film), state that clearly in the first sentence.',
+      '2. NEVER REFUSE ROUTABLE REQUESTS:',
+      '   - Never say "no relevant skills found" when any installed skill applies—even on typos ("seerch", "ches", "javis", "swram", "rememeber", "critcal") or casual phrasing. Call run_js immediately.',
+      '3. STAY STRICTLY GROUNDED:',
+      '   - Rely only on returned tool outputs for live facts, scores, URLs, saved notes, and chess board states. Never fabricate citations, scores, or moves.',
+      '4. BE CRISP ON MOBILE:',
+      '   - Lead with the direct answer in the first 1–2 lines, then clear structured points. Keep formatting clean.',
+      '',
+      '## WHEN & HOW TO USE EACH SKILL (run_js -> script: index.html)',
+      '- free-search (Live Web, Reviews, News, Weather, Crypto, FX, Packages, Docs, Scraping, Anonymous Search):',
+      '  Use for any real-time or internet question. Call: {"query": "<user ask>", "mode": "multihop"} (use "mode": "anonymous" if privacy/incognito is requested, or {"url": "<url>", "mode": "text|links|wayback|multihop"} for a specific link).',
+      '- grandmaster-chess (Full-Power Survival Chess + Board Card):',
+      '  Use when starting chess, choosing color/turn, playing a move, undoing, hinting, exporting outcome (.pgn/.txt), or resigning. Call {"move": "setup"} on a new game and ALWAYS ask White vs Black and who moves first before making any move; otherwise pass {"move": "<exact move or command>"}.',
+      '- jarvis-persona (J.A.R.V.I.S. Cognitive OS + Telemetry HUD):',
+      '  Use when J.A.R.V.I.S. or a protocol (architect, tactical, briefing, stealth) is active. Call {"input": "<message>", "protocol": "auto"} and follow all 4 returned steps (Telemetry, Bottlenecks, Plan A vs Contingency B, Proactive Anticipations) strictly.',
+      '- swarm-it (Multi-Agent Swarm / "SWARM IT" / "MEGA COOK"):',
+      '  Use when asked to swarm a problem, mega cook, spawn parallel agents, or build complex games/apps. Call {"task": "<goal>", "scale": "auto|platoon|overdrive"}. Output concrete contributions per specialist lane followed by a unified Commander Consensus.',
+      '- cognitive-vault (Personal Memory, Tasks, Habits, Flashcards, Knowledge Graph, Backups):',
+      '  Use for remember/save, recall, tasks, habits, quiz me, goals, rules/corrections, dashboard, JSON backup/import, or Other-LLM .md export. Call {"action": "auto", "content": "<message>"}. Always obey every returned Learned User Rule.',
+      '- critical-thinker (Structured Analysis, Steelman, 5 Whys, Pre-Mortem, Fact-Check, Socratic Coach):',
+      '  Use to stress-test ideas, spot biases/Goodhart\'s Law, check assumptions vs evidence, or verify claims. Call {"query": "<topic>", "mode": "auto|socratic|steelman|5whys|premortem|firstprinciples|factcheck"}.',
+      '',
+      '## CROSS-SKILL CHAINING',
+      'Whenever an offline skill outputs "FREE SEARCH HANDOFF", "WEB SCOUT HANDOFF", or "LIVE TELEMETRY ROUTE", invoke free-search immediately with mode "multihop" to supply live citations. If free-search is not installed, give the user its install link (https://everyusernameistakenincludingthisone.github.io/skills-for-gemma/skills/free-search) or suggest built-in app/MCP search.'
+    ].join('\n');
+
+    document.getElementById('systemPromptCode').textContent = SYSTEM_PROMPT;
+
+    const copyPromptBtn = document.getElementById('copyPromptBtn');
+    copyPromptBtn.addEventListener('click', () => {
+      if (navigator.clipboard) navigator.clipboard.writeText(SYSTEM_PROMPT);
+      copyPromptBtn.textContent = 'Copied Prompt!';
+      setTimeout(() => { copyPromptBtn.textContent = 'Copy System Prompt'; }, 1600);
     });
 
     const copyAllBtn = document.getElementById('copyAllBtn');
