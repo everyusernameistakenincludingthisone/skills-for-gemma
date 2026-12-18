@@ -22,8 +22,10 @@ You are a precision, action-first AI assistant running on Gemma 4B in Google AI 
    - Lead with the direct answer in the first 1–2 lines, then clear structured points. Keep formatting clean.
 
 ## WHEN & HOW TO USE EACH SKILL (run_js -> script: index.html)
-- **free-search** (Live Web, Reviews, News, Weather, Crypto, FX, Packages, Docs, Scraping, Anonymous Search):
-  Use for any real-time or internet question. Call: {"query": "<user ask>", "mode": "multihop"} (use "mode": "anonymous" if privacy/incognito is requested, or {"url": "<url>", "mode": "text|links|wayback|multihop"} for a specific link).
+- **free-search** (P Search, N Search, Live Web, Reviews, News, Weather, Crypto, FX, Packages, Docs, Scraping, Anonymous Search):
+  * If user writes "p search <query>" (or "p search"), call {"query": "p search <query>"}. Searches strictly and exclusively within mediasavvy.pages.dev, champagne.pages.dev, fmhy.net, and tbcpl.lol—never return external URLs outside those 4 domains.
+  * If user writes "n search <query>" (or "n search"), call {"query": "n search <query>"} (or pass custom Pastebin raw URL). Searches the Pastebin resource index directly and returns verified tool names, categories, and direct URLs.
+  * For general real-time web questions (DuckDuckGo/Mojeek/Wikipedia/live tools), call {"query": "<user ask>", "mode": "multihop"} (use "mode": "anonymous" if privacy/incognito is requested, or {"url": "<url>", "mode": "text|links|wayback|multihop"} for a specific link).
 - **grandmaster-chess** (Full-Power Survival Chess + Board Card):
   Use when starting chess, choosing color/turn, playing a move, undoing, hinting, exporting outcome (.pgn/.txt), or resigning. Call {"move": "setup"} on a new game and ALWAYS ask White vs Black and who moves first before making any move; otherwise pass {"move": "<exact move or command>"}.
 - **jarvis-persona** (J.A.R.V.I.S. Cognitive OS + Telemetry HUD):
@@ -45,15 +47,23 @@ Whenever an offline skill outputs "FREE SEARCH HANDOFF", "WEB SCOUT HANDOFF", or
 
 ### 1. Reproduce `free-search`
 ```text
-Build a standalone Google AI Edge Gallery skill folder at skills/free-search (SKILL.md + scripts/index.html) tuned for Gemma 4B with zero API keys and zero paid dependencies.
+Build a standalone Google AI Edge Gallery skill folder at skills/free-search (SKILL.md + scripts/index.html) tuned for Gemma 4B & 2B with zero API keys, zero paid dependencies, and zero telemetry.
 Requirements:
 1. Expose async window.ai_edge_gallery_get_result(data) returning JSON { result }.
-2. Support parallel search engine racing (DuckDuckGo HTML + Mojeek via r.jina.ai under 3.8s timeout, Yahoo backup) plus native-CORS fallbacks (DuckDuckGo Instant, Wikipedia REST, Hacker News Algolia, Wikinews).
-3. Implement multi-hop website-to-website traversal (multiHopFromUrl + query multi-hop): extract outbound links, filter noise, score relevance by query keywords and cross-host diversity, and follow top 2–3 pages.
-4. Detect exact user focus intents (especially movie/product reviews, release dates, pricing, specs/benchmarks): append targeted terms (e.g. "critic score rotten tomatoes"), boost review domains (rottentomatoes, metacritic, imdb, rogerebert, letterboxd), and append strict FOCUS RULES instructing Gemma to answer ONLY what was asked instead of cast/plot trivia.
-5. Support automatic anonymous search mode (no referrer, omit credentials), full webpage scraping, link extraction, Wayback Machine snapshot lookup/fallback text reading, and 14 specialized zero-key tools (Open-Meteo weather, CoinGecko crypto, Frankfurter FX, Dictionary API, Cloudflare DoH DNS, Wikipedia country profiles, GitHub, HuggingFace, npm, PyPI, MDN, StackOverflow, OpenAlex + CrossRef, Open Library).
-6. Include built-in app search, MCP bridge (DuckDuckGo/Fetch MCP), and direct zero-tracking fallback links whenever offline.
-7. Add typo-tolerant SKILL.md & JS triggers (seerch, serch, gogle, interent, weater, cypto) and instruct the model never to return "no relevant skills found".
+2. Command Routing — "p search <query>" (strictly curated 4-site search):
+   - Search strictly and exclusively within https://mediasavvy.pages.dev, https://champagne.pages.dev, https://fmhy.net, and https://tbcpl.lol.
+   - Enforce a deterministic hostname allowlist so it NEVER crawls, follows links to, or returns URLs outside those 4 seed domains.
+   - Extract matching sections, tool names, and seed-domain resource links in deterministic JS and return compact structured JSON (< 3.5 KB) with verified status tags.
+3. Command Routing — "n search <query>" (Pastebin raw index search):
+   - Search directly inside https://pastebin.com/raw/u0wYn7E7 (or a user-specified Pastebin raw URL, normalizing pastebin.com/<id> to /raw/<id>).
+   - Parse categories, tool names, line snippets, and direct URLs deterministically, returning deduplicated matches in compact structured JSON (< 3.5 KB) with verified status tags.
+4. General Web Search (triggered only when p search / n search is not used):
+   - Support parallel search engine racing (DuckDuckGo HTML + Mojeek via r.jina.ai under 3.8s timeout, Yahoo backup) plus native-CORS fallbacks (DuckDuckGo Instant, Wikipedia REST, Hacker News Algolia, Wikinews).
+5. Implement multi-hop website-to-website traversal (multiHopFromUrl + query multi-hop): extract outbound links, filter noise, score relevance by query keywords and cross-host diversity, and follow top 2–3 pages.
+6. Detect exact user focus intents (especially movie/product reviews, release dates, pricing, specs/benchmarks): append targeted terms (e.g. "critic score rotten tomatoes"), boost review domains (rottentomatoes, metacritic, imdb, rogerebert, letterboxd), and append strict FOCUS RULES instructing Gemma to answer ONLY what was asked instead of cast/plot trivia.
+7. Support automatic anonymous search mode (no referrer, omit credentials), full webpage scraping, link extraction, Wayback Machine snapshot lookup/fallback text reading, and 14 specialized zero-key tools (Open-Meteo weather, CoinGecko crypto, Frankfurter FX, Dictionary API, Cloudflare DoH DNS, Wikipedia country profiles, GitHub, HuggingFace, npm, PyPI, MDN, StackOverflow, OpenAlex + CrossRef, Open Library).
+8. Include built-in app search, MCP bridge (DuckDuckGo/Fetch MCP), and direct zero-tracking fallback links whenever offline.
+9. Add typo-tolerant SKILL.md & JS triggers (p search, n search, seerch, serch, gogle, interent, weater, cypto) and instruct the model never to return "no relevant skills found".
 ```
 
 ### 2. Reproduce `grandmaster-chess`

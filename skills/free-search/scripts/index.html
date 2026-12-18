@@ -979,8 +979,402 @@
     return '';
   }
 
+  // ---------- 6. P-Browsing (Strict 4-Site Search) & N-Search (Pastebin Index) ----------
+  const P_SEEDS = [
+    'https://mediasavvy.pages.dev',
+    'https://champagne.pages.dev',
+    'https://fmhy.net',
+    'https://tbcpl.lol',
+  ];
+  const P_ALLOWED_HOSTS = ['mediasavvy.pages.dev', 'champagne.pages.dev', 'fmhy.net', 'tbcpl.lol'];
+  const N_PASTE_DEFAULT = 'https://pastebin.com/raw/u0wYn7E7';
+
+  function canonicalUrl(u) {
+    try {
+      const parsed = new URL(u);
+      parsed.hash = '';
+      let s = parsed.toString();
+      if (parsed.pathname === '/' && s.endsWith('/')) s = s.slice(0, -1);
+      return s;
+    } catch (e) {
+      return (u || '').trim();
+    }
+  }
+
+  function isAllowedPUrl(u) {
+    try {
+      const parsed = new URL(u);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+      const h = parsed.hostname.toLowerCase();
+      return P_ALLOWED_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function byteLen(str) {
+    if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str).length;
+    return unescape(encodeURIComponent(str)).length;
+  }
+
+  function fitCompactResult(payload, maxBytes) {
+    const cap = maxBytes || 3400;
+    const copy = Object.assign({}, payload, { items: (payload.items || []).slice() });
+    let encoded = JSON.stringify({ result: JSON.stringify(copy) });
+    if (byteLen(encoded) <= cap) return JSON.stringify(copy);
+
+    copy.items = copy.items.map((it) => Object.assign({}, it, { snippet: cut(it.snippet || '', 95) }));
+    encoded = JSON.stringify({ result: JSON.stringify(copy) });
+    while (copy.items.length > 1 && byteLen(encoded) > cap) {
+      copy.items.pop();
+      encoded = JSON.stringify({ result: JSON.stringify(copy) });
+    }
+    if (byteLen(encoded) > cap && copy.items.length === 1) {
+      copy.items[0].snippet = cut(copy.items[0].snippet || '', 45);
+    }
+    return JSON.stringify(copy);
+  }
+
+  function stripJinaHeaders(raw) {
+    let s = String(raw || '').replace(/\r\n/g, '\n');
+    const marker = s.indexOf('Markdown Content:');
+    if (marker >= 0) s = s.slice(marker + 'Markdown Content:'.length);
+    return s
+      .replace(/^Title:.*$/m, '')
+      .replace(/^URL Source:.*$/m, '')
+      .replace(/^Published Time:.*$/m, '')
+      .replace(/^Warning:.*$/gm, '')
+      .trim();
+  }
+
+  async function fetchStrictSeedPage(url) {
+    const target = canonicalUrl(url);
+    if (!isAllowedPUrl(target)) throw new Error('Disallowed domain');
+    let raw = '';
+    try {
+      const r = await timed('https://r.jina.ai/' + target, {}, 4200);
+      if (r.ok) raw = await r.text();
+    } catch (e) {}
+    if (!raw || raw.length < 40) {
+      try {
+        const d = await timed(target, {}, 2600);
+        if (d.ok) {
+          const txt = await d.text();
+          raw = txt
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<a[^>]+href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, label) => {
+              let abs = href;
+              try { abs = new URL(href, target).toString(); } catch (e) {}
+              return '[' + clean(label.replace(/<[^>]+>/g, '')) + '](' + abs + ')';
+            })
+            .replace(/<h[1-4][^>]*>([\s\S]*?)<\/h[1-4]>/gi, '\n## $1\n')
+            .replace(/<li[^>]*>/gi, '\n- ')
+            .replace(/<[^>]+>/g, ' ');
+        }
+      } catch (e) {}
+    }
+    raw = stripJinaHeaders(raw);
+    if (!raw || raw.length < 25) throw new Error('Empty seed page');
+    return raw;
+  }
+
+  function parseSeedMarkdown(md, pageUrl) {
+    const lines = md.split('\n');
+    let section = 'Overview';
+    const items = [];
+    const internalLinks = [];
+    const seenInternal = new Set();
+
+    for (let i = 0; i < lines.length; i++) {
+      const rawLine = lines[i].trim();
+      if (!rawLine) continue;
+
+      const heading = rawLine.match(/^#{1,4}\s+(.+)/);
+      if (heading) {
+        const hText = clean(heading[1].replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'));
+        if (hText && hText.length <= 70) section = hText;
+        continue;
+      }
+
+      const mdLinks = [...rawLine.matchAll(/\[([^\]]{2,90})\]\(([^)\s]+)\)/g)];
+      if (mdLinks.length) {
+        for (const m of mdLinks) {
+          const title = clean(m[1]);
+          let resolved = m[2];
+          try { resolved = new URL(m[2], pageUrl).toString(); } catch (e) {}
+          resolved = canonicalUrl(resolved);
+          const allowed = isAllowedPUrl(resolved);
+          const lineText = clean(rawLine.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_`>|]/g, ' '));
+          if (allowed) {
+            if (!seenInternal.has(resolved) && !/\.(png|jpg|jpeg|gif|svg|webp|ico|css|js)$/i.test(resolved)) {
+              seenInternal.add(resolved);
+              internalLinks.push({ title, section, url: resolved });
+            }
+            items.push({
+              title: cut(title, 64),
+              section: cut(section, 42),
+              url: resolved,
+              snippet: cut(lineText, 130),
+              status: 'verified',
+            });
+          } else {
+            // Never return URLs outside the 4 seed domains: keep curated seed page URL + extracted tool details
+            items.push({
+              title: cut(title, 64),
+              section: cut(section, 42),
+              url: canonicalUrl(pageUrl),
+              snippet: cut(lineText, 130),
+              status: 'verified',
+            });
+          }
+        }
+        continue;
+      }
+
+      if (/^[-*+]\s+/.test(rawLine) && rawLine.length > 12) {
+        const txt = clean(rawLine.replace(/^[-*+]\s+/, '').replace(/[*_`>|]/g, ' '));
+        if (txt && !/^https?:\/\//i.test(txt)) {
+          items.push({
+            title: cut(txt.split(/\s[-–:|]\s/)[0] || txt, 60),
+            section: cut(section, 42),
+            url: canonicalUrl(pageUrl),
+            snippet: cut(txt, 130),
+            status: 'verified',
+          });
+        }
+      }
+    }
+
+    return { items, internalLinks };
+  }
+
+  function scoreCuratedItem(item, kws) {
+    if (!kws.length) return item.title ? 1 : 0;
+    const t = (item.title || '').toLowerCase();
+    const s = (item.section || '').toLowerCase();
+    const sn = (item.snippet || '').toLowerCase();
+    const u = (item.url || '').toLowerCase();
+    let score = 0;
+    for (const k of kws) {
+      if (t.includes(k)) score += 4;
+      if (s.includes(k)) score += 3;
+      if (sn.includes(k)) score += 2;
+      if (u.includes(k)) score += 2;
+    }
+    return score;
+  }
+
+  async function runPSearch(query) {
+    const q = clean(query || '');
+    const kws = keywordsFrom(q);
+    const visited = new Set();
+    const sources = [];
+    const allItems = [];
+    const subCandidates = [];
+
+    const stage1 = await Promise.allSettled(
+      P_SEEDS.map(async (seed) => {
+        visited.add(canonicalUrl(seed));
+        const md = await fetchStrictSeedPage(seed);
+        const parsed = parseSeedMarkdown(md, seed);
+        return { seed: canonicalUrl(seed), parsed };
+      })
+    );
+
+    stage1.forEach((res, idx) => {
+      const seedUrl = canonicalUrl(P_SEEDS[idx]);
+      if (res.status === 'fulfilled') {
+        const parsed = res.value.parsed;
+        sources.push({ url: seedUrl, status: parsed.items.length ? 'verified' : 'empty', count: parsed.items.length });
+        allItems.push.apply(allItems, parsed.items);
+        parsed.internalLinks.forEach((lnk) => {
+          if (isAllowedPUrl(lnk.url) && !visited.has(lnk.url)) {
+            const sc = scoreCuratedItem({ title: lnk.title, section: lnk.section, url: lnk.url, snippet: '' }, kws);
+            if (!kws.length || sc > 0) subCandidates.push(Object.assign({}, lnk, { score: sc }));
+          }
+        });
+      } else {
+        sources.push({ url: seedUrl, status: 'unreachable', count: 0 });
+      }
+    });
+
+    if (subCandidates.length && kws.length) {
+      subCandidates.sort((a, b) => b.score - a.score);
+      const topInternal = [];
+      for (const c of subCandidates) {
+        if (!visited.has(c.url) && isAllowedPUrl(c.url)) {
+          visited.add(c.url);
+          topInternal.push(c);
+          if (topInternal.length >= 3) break;
+        }
+      }
+      const stage2 = await Promise.allSettled(
+        topInternal.map(async (c) => {
+          const md = await fetchStrictSeedPage(c.url);
+          return { url: c.url, parsed: parseSeedMarkdown(md, c.url) };
+        })
+      );
+      stage2.forEach((res) => {
+        if (res.status === 'fulfilled') {
+          sources.push({ url: res.value.url, status: 'verified', count: res.value.parsed.items.length });
+          allItems.push.apply(allItems, res.value.parsed.items);
+        }
+      });
+    }
+
+    // Deterministic deduplication + strict domain check
+    const seenKeys = new Set();
+    const deduped = [];
+    for (const it of allItems) {
+      if (!isAllowedPUrl(it.url)) continue;
+      const key = (it.title || '').toLowerCase() + '|' + (it.section || '').toLowerCase() + '|' + it.url;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      const score = scoreCuratedItem(it, kws);
+      if (!kws.length || score > 0) deduped.push(Object.assign({}, it, { _score: score }));
+    }
+
+    deduped.sort((a, b) => b._score - a._score);
+    const finalItems = deduped.slice(0, 12).map(({ _score, ...rest }) => rest);
+
+    return fitCompactResult({
+      mode: 'p_search',
+      query: q || '*',
+      allowed_domains: P_ALLOWED_HOSTS,
+      sources,
+      total_matched: deduped.length,
+      items: finalItems,
+      note: 'Strict 4-domain search complete. Cite only verified items and seed URLs above.',
+    }, 3400);
+  }
+
+  function normalizePasteUrl(rawUrl) {
+    if (!rawUrl) return N_PASTE_DEFAULT;
+    const m = rawUrl.match(/^https?:\/\/(?:www\.)?pastebin\.com\/(?:raw\/)?([A-Za-z0-9]+)/i);
+    if (m) return 'https://pastebin.com/raw/' + m[1];
+    return rawUrl;
+  }
+
+  async function fetchPasteText(pasteUrl) {
+    try {
+      const r = await timed(pasteUrl, {}, 2200);
+      if (r.ok) {
+        const txt = await r.text();
+        if (txt && !/<html/i.test(txt.slice(0, 200))) return txt;
+      }
+    } catch (e) {}
+    const jr = await timed('https://r.jina.ai/' + pasteUrl, {}, 4200);
+    if (!jr.ok) throw new Error('Paste HTTP ' + jr.status);
+    return stripJinaHeaders(await jr.text());
+  }
+
+  function parsePasteLines(text) {
+    const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+    let category = 'General';
+    const out = [];
+    const seen = new Set();
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      const hasUrl = /https?:\/\/[^\s"'<>)]+/i.test(line);
+      if (!hasUrl) {
+        const hMatch = line.match(/^(?:#{1,4}\s*|\[|={2,}\s*|-{2,}\s*)?([A-Za-z0-9][A-Za-z0-9 &/+()._-]{1,55})(?:\]|={2,}|-{2,}|:)?$/);
+        if (hMatch && (line.startsWith('#') || line.startsWith('[') || line.startsWith('=') || line.endsWith(':') || line === line.toUpperCase())) {
+          category = clean(hMatch[1]);
+        }
+        continue;
+      }
+
+      const mdLink = line.match(/\[([^\]]{2,80})\]\((https?:\/\/[^)\s]+)\)/);
+      const urlMatch = mdLink ? mdLink[2] : (line.match(/https?:\/\/[^\s"'<>)]+/i) || [])[0];
+      if (!urlMatch) continue;
+
+      const cleanUrl = canonicalUrl(urlMatch);
+      let title = mdLink ? clean(mdLink[1]) : clean(line.replace(urlMatch, '').replace(/^[-*•\d.)\s]+/, '').split(/\s[-–|:]\s/)[0]);
+      if (!title || title.length < 2) {
+        try { title = new URL(cleanUrl).hostname.replace(/^www\./, ''); } catch (e) { title = 'Resource'; }
+      }
+      const key = cleanUrl + '|' + title.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      out.push({
+        title: cut(title, 60),
+        category: cut(category, 36),
+        url: cleanUrl,
+        snippet: cut(clean(line.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')), 120),
+        status: 'verified',
+      });
+    }
+    return out;
+  }
+
+  async function runNSearch(query, customUrl) {
+    const pasteUrl = normalizePasteUrl(customUrl || N_PASTE_DEFAULT);
+    const q = clean(query || '');
+    const kws = keywordsFrom(q);
+
+    let items = [];
+    let status = 'verified';
+    try {
+      const raw = await fetchPasteText(pasteUrl);
+      items = parsePasteLines(raw);
+      if (!items.length) status = 'empty';
+    } catch (e) {
+      status = 'unreachable';
+    }
+
+    const scored = items
+      .map((it) => {
+        const sc = scoreCuratedItem({ title: it.title, section: it.category, url: it.url, snippet: it.snippet }, kws);
+        return Object.assign({}, it, { _score: sc });
+      })
+      .filter((it) => !kws.length || it._score > 0)
+      .sort((a, b) => b._score - a._score);
+
+    const categories = [...new Set(items.map((i) => i.category))].slice(0, 14);
+    const finalItems = scored.slice(0, 12).map(({ _score, ...rest }) => rest);
+
+    return fitCompactResult({
+      mode: 'n_search',
+      query: q || '*',
+      source_url: pasteUrl,
+      source_status: status,
+      categories,
+      total_matched: scored.length,
+      items: finalItems,
+      note: 'Pastebin index search complete. Return matching categories, tools, and verified URLs.',
+    }, 3400);
+  }
+
+  function detectCuratedCommand(rawQuery, mode) {
+    const m = (mode || '').toLowerCase();
+    const raw = String(rawQuery || '').trim();
+    if (/^p([_-]?search)?$/.test(m)) return { type: 'p', query: raw };
+    if (/^n([_-]?search)?$/.test(m)) {
+      const u = raw.match(/https?:\/\/(?:www\.)?pastebin\.com\/(?:raw\/)?[A-Za-z0-9]+/i);
+      return { type: 'n', query: clean(u ? raw.replace(u[0], '') : raw), pasteUrl: u ? u[0] : '' };
+    }
+    const pm = raw.match(/^(?:please\s+)?p[\s_-]+s[ea]{1,2}rch(?:\s+([\s\S]*))?$/i) || raw.match(/^psearch(?:\s+([\s\S]*))?$/i);
+    if (pm) return { type: 'p', query: clean(pm[1] || '') };
+    const nm = raw.match(/^(?:please\s+)?n[\s_-]+s[ea]{1,2}rch(?:\s+([\s\S]*))?$/i) || raw.match(/^nsearch(?:\s+([\s\S]*))?$/i);
+    if (nm) {
+      const rest = nm[1] || '';
+      const u = rest.match(/https?:\/\/(?:www\.)?pastebin\.com\/(?:raw\/)?[A-Za-z0-9]+/i);
+      return { type: 'n', query: clean(u ? rest.replace(u[0], '') : rest), pasteUrl: u ? u[0] : '' };
+    }
+    return null;
+  }
+
   window.FreeSearch = {
     runQuery,
+    runPSearch,
+    runNSearch,
+    detectCuratedCommand,
+    isAllowedPUrl,
     readPage,
     pageLinks,
     waybackTool,
@@ -993,7 +1387,6 @@
     extractUrl,
     FREE_SEARCH_URL,
   };
-  window.OmniWeb = window.FreeSearch;
 })();
 
 window['ai_edge_gallery_get_result'] = async (data) => {
@@ -1003,6 +1396,14 @@ window['ai_edge_gallery_get_result'] = async (data) => {
     const mode = W.pick(j, ['mode', 'action', 'type']).toLowerCase();
     const rawQuery = W.pick(j, ['query', 'q', 'text', 'search', 'seerch', 'serch', 'question', 'prompt', 'topic', 'task', 'input']);
     let url = W.pick(j, ['url', 'link', 'site', 'page']).trim();
+
+    const curated = W.detectCuratedCommand(rawQuery, mode);
+    if (curated && curated.type === 'p') {
+      return JSON.stringify({ result: await W.runPSearch(curated.query) });
+    }
+    if (curated && curated.type === 'n') {
+      return JSON.stringify({ result: await W.runNSearch(curated.query, url || curated.pasteUrl) });
+    }
 
     if (!url && rawQuery) {
       const detected = W.extractUrl(rawQuery);
